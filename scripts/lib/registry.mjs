@@ -346,6 +346,12 @@ export function writeRegistry(dir, files, { preserve = () => false } = {}) {
   }
 }
 
+/**
+ * Social images under web/apps/ are drawn by scripts/gen-brand.mjs, not by the registry
+ * builder, so it leaves them alone: og.png for the list page and <app_id>/og.png per tool.
+ */
+export const isBrandImage = (rel) => /^(?:[^/]+\/)?og\.png$/.test(rel);
+
 /** Differences between a built file set and a directory (signatures ignored). */
 export function diffDir(dir, files, { ignoreSig = true, preserve = () => false } = {}) {
   const problems = [];
