@@ -57,6 +57,8 @@ what a viewer shows, then mapped to the page's own space (`frame()` in the core)
 - `vendor/pdf-lib.min.js` is pdf-lib 1.17.1 (MIT), unmodified, pinned by SHA-256. See
   `vendor/README.md`.
 - `index.html` is the built single file that you add to Sanctum.
+- `OFL.txt` is the SIL Open Font License 1.1 with the copyright lines for the fonts embedded in
+  `index.html`. The build does not read it.
 - `screens.mjs` holds the scenes for the registry screenshots
   (`node scripts/tool-screens.mjs pdf-watermark`). The sample PDFs are made in the page and
   their content is made up.
