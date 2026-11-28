@@ -13,6 +13,13 @@ section behind.
 
 ## [Unreleased]
 
+### Fixed
+
+- Create could not run git, python3 or the other developer tools when the selected Xcode had
+  another name, such as `/Applications/Xcode_16.2.app` or `Xcode-beta.app`. Sanctum's sandbox
+  now also opens the developer folder that `xcode-select` or `DEVELOPER_DIR` names, after
+  checking that it is a real developer folder and not a broad part of the disk.
+
 ## [0.3.1] - 2026-11-24
 
 ### Fixed
