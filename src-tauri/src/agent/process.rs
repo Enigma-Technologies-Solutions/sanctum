@@ -123,7 +123,8 @@ impl AgentProcess {
                 let port = o.proxy.port();
                 let profile = super::outer::profile(o.folders, port);
                 let (program, args) = super::outer::wrapped_command(binary, &profile);
-                let overrides = super::outer::env_overrides(codex_home, port);
+                let overrides =
+                    super::outer::env_overrides(codex_home, port, o.folders.developer.as_deref());
                 env.retain(|(k, _)| {
                     !super::outer::ENV_REMOVED.contains(&k.as_str())
                         && !overrides.iter().any(|(o, _)| o == k)

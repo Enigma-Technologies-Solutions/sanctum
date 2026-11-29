@@ -329,6 +329,129 @@ pub struct Folders {
     pub codex_home: PathBuf,
     /// The work folders of build sessions (read and write).
     pub sessions: PathBuf,
+    /// The active developer folder, from [`developer_dir`], when it is somewhere the profile
+    /// does not already open (a renamed Xcode such as `/Applications/Xcode_16.2.app`).
+    pub developer: Option<PathBuf>,
+}
+
+/// The developer folders the profile always opens to reads.
+const STANDARD_DEVELOPER: &[&str] = &[
+    "/Library/Developer/CommandLineTools",
+    "/Applications/Xcode.app",
+];
+
+/// How long `xcode-select -p` may take before Sanctum gives up on it.
+const XCODE_SELECT_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The active developer folder: what `/usr/bin/git`, `/usr/bin/python3` and the other shims in
+/// `/usr/bin` run their tools from. `DEVELOPER_DIR` when it is set and acceptable, otherwise
+/// what `xcode-select -p` prints. `None` when neither gives an acceptable folder
+/// ([`accept_developer_dir`]); the profile then opens only the standard places. Blocks for at
+/// most [`XCODE_SELECT_TIMEOUT`].
+pub fn developer_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    resolve_developer_dir(
+        std::env::var_os("DEVELOPER_DIR"),
+        xcode_select_path,
+        home.as_deref(),
+    )
+}
+
+/// [`developer_dir`] with its inputs passed in, so tests do not depend on the machine's Xcode.
+fn resolve_developer_dir(
+    env: Option<std::ffi::OsString>,
+    xcode_select: impl FnOnce() -> Option<PathBuf>,
+    home: Option<&Path>,
+) -> Option<PathBuf> {
+    env.filter(|v| !v.is_empty())
+        .and_then(|v| accept_developer_dir(Path::new(&v), home))
+        .or_else(|| xcode_select().and_then(|p| accept_developer_dir(&p, home)))
+}
+
+/// Runs `/usr/bin/xcode-select -p` and returns the path it prints, or `None` when it fails or
+/// does not finish within [`XCODE_SELECT_TIMEOUT`].
+fn xcode_select_path() -> Option<PathBuf> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("/usr/bin/xcode-select")
+        .arg("-p")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if started.elapsed() < XCODE_SELECT_TIMEOUT => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    if !status.success() {
+        return None;
+    }
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    let line = out.lines().next()?.trim();
+    (!line.is_empty()).then(|| PathBuf::from(line))
+}
+
+/// Checks a developer folder before the profile opens it, so that a mistaken `DEVELOPER_DIR`
+/// or `xcode-select` setting cannot open a large part of the disk. Returns its real path when
+/// it is absolute, exists, is a folder, has at least three parts
+/// (`/Library/Developer/CommandLineTools`) and holds a `usr/bin` folder the way every
+/// developer folder does. Refused as well when it, or the Xcode bundle around it
+/// ([`developer_opened`]), is the home folder or one of its parents.
+fn accept_developer_dir(raw: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    if !raw.is_absolute() {
+        return None;
+    }
+    let dir = raw.canonicalize().ok()?;
+    if !dir.is_dir() || !dir.join("usr/bin").is_dir() {
+        return None;
+    }
+    let parts = dir
+        .components()
+        .filter(|c| matches!(c, std::path::Component::Normal(_)))
+        .count();
+    if parts < 3 {
+        return None;
+    }
+    if let Some(home) = home {
+        let home = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
+        if home.starts_with(developer_opened(&dir)) {
+            return None;
+        }
+    }
+    Some(dir)
+}
+
+/// The enclosing `<name>.app` of `<name>.app/Contents/Developer`, or the folder itself.
+fn developer_opened(dir: &Path) -> &Path {
+    Some(dir)
+        .filter(|d| d.file_name().is_some_and(|n| n == "Developer"))
+        .and_then(Path::parent)
+        .filter(|c| c.file_name().is_some_and(|n| n == "Contents"))
+        .and_then(Path::parent)
+        .filter(|b| b.extension().is_some_and(|e| e == "app"))
+        .unwrap_or(dir)
+}
+
+/// What the profile opens for a developer folder: the whole bundle for an Xcode
+/// (`<name>.app/Contents/Developer`), because the tools load frameworks from
+/// `Contents/SharedFrameworks`; the folder itself otherwise. `None` when the standard
+/// places already cover it.
+fn developer_read_path(dir: &Path) -> Option<PathBuf> {
+    let open = developer_opened(dir);
+    let covered = STANDARD_DEVELOPER.iter().any(|s| open.starts_with(s));
+    (!covered).then(|| open.to_path_buf())
 }
 
 /// A string literal in the profile language.
@@ -371,6 +494,13 @@ pub fn profile(f: &Folders, proxy_port: u16) -> String {
     let dotenv = quoted(&f.codex_home.join(".env"));
     let hooks_file = quoted(&f.codex_home.join("hooks.json"));
     let hooks_dir = quoted(&f.codex_home.join("hooks"));
+    // A renamed Xcode, whose tools the shims in /usr/bin run (see [`developer_dir`]).
+    let developer = f
+        .developer
+        .as_deref()
+        .and_then(developer_read_path)
+        .map(|p| format!("\n  (subpath {})", quoted(&p)))
+        .unwrap_or_default();
     let mach = MACH_SERVICES
         .iter()
         .map(|n| format!("\"{n}\""))
@@ -391,7 +521,7 @@ pub fn profile(f: &Folders, proxy_port: u16) -> String {
   (literal "/")
   (subpath "/usr") (subpath "/bin") (subpath "/sbin") (subpath "/System")
   (subpath "/Library/Apple") (subpath "/Library/Preferences")
-  (subpath "/Library/Developer/CommandLineTools") (subpath "/Applications/Xcode.app")
+  (subpath "/Library/Developer/CommandLineTools") (subpath "/Applications/Xcode.app"){developer}
   (subpath "/private/etc") (subpath "/private/var/db/timezone")
   (literal "/private/var/db/xcode_select_link") (subpath "/private/var/select")
   (subpath "/dev")
@@ -426,9 +556,14 @@ pub fn wrapped_command(binary: &Path, profile: &str) -> (PathBuf, Vec<String>) {
 /// folder is inside `CODEX_HOME` (the system one is closed to it). Commands inherit these.
 /// git stops with "unable to access '~/.gitconfig'" when the file exists but cannot be read,
 /// so its global config points at an empty file; the user's own settings stay out of reach.
-pub fn env_overrides(codex_home: &Path, proxy_port: u16) -> Vec<(String, String)> {
+/// `DEVELOPER_DIR` is set to the developer folder the profile opened, when there is one.
+pub fn env_overrides(
+    codex_home: &Path,
+    proxy_port: u16,
+    developer: Option<&Path>,
+) -> Vec<(String, String)> {
     let proxy = format!("http://127.0.0.1:{proxy_port}");
-    vec![
+    let mut out = vec![
         ("HTTPS_PROXY".into(), proxy.clone()),
         ("HTTP_PROXY".into(), proxy.clone()),
         ("https_proxy".into(), proxy.clone()),
@@ -438,7 +573,12 @@ pub fn env_overrides(codex_home: &Path, proxy_port: u16) -> Vec<(String, String)
             format!("{}/", codex_home.join("tmp").to_string_lossy()),
         ),
         ("GIT_CONFIG_GLOBAL".into(), "/dev/null".into()),
-    ]
+    ];
+    // The shims then use the folder the profile opened, whichever way it was found.
+    if let Some(d) = developer {
+        out.push(("DEVELOPER_DIR".into(), d.to_string_lossy().into_owned()));
+    }
+    out
 }
 
 /// Variables removed from the app-server's environment under Layer 2.
@@ -484,6 +624,7 @@ mod tests {
             program: "/data/agent/bin/0.163.0".into(),
             codex_home: "/data/agent/codex-home".into(),
             sessions: "/data/agent/sessions".into(),
+            developer: None,
         };
         let p = profile(&f, 50123);
         assert!(p.starts_with("(version 1)\n(deny default)\n"));
@@ -538,9 +679,150 @@ mod tests {
         );
     }
 
+    /// A temporary folder laid out like a developer folder, by its real path.
+    fn fake_developer(layout: &str) -> (PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("sanctum-dev-{}", uuid::Uuid::new_v4()));
+        let dir = base.join(layout);
+        std::fs::create_dir_all(dir.join("usr/bin")).unwrap();
+        (base.canonicalize().unwrap(), dir.canonicalize().unwrap())
+    }
+
+    fn folders_with(developer: Option<PathBuf>) -> Folders {
+        Folders {
+            program: "/data/agent/bin/0.163.0".into(),
+            codex_home: "/data/agent/codex-home".into(),
+            sessions: "/data/agent/sessions".into(),
+            developer,
+        }
+    }
+
+    #[test]
+    fn a_renamed_xcode_is_opened_as_its_bundle_and_no_wider() {
+        let p = profile(
+            &folders_with(Some(
+                "/Applications/Xcode_16.2.app/Contents/Developer".into(),
+            )),
+            1,
+        );
+        assert!(
+            p.contains("(subpath \"/Applications/Xcode_16.2.app\")"),
+            "{p}"
+        );
+        assert!(!p.contains("(subpath \"/Applications\")"));
+        // Reads only: never a place to write.
+        let writes = p.split("(allow file-write*").nth(1).unwrap();
+        assert!(!writes.contains("Xcode_16.2"));
+        // A Command Line Tools-like folder elsewhere is opened as itself.
+        let p = profile(&folders_with(Some("/opt/dev/tools".into())), 1);
+        assert!(p.contains("(subpath \"/opt/dev/tools\")"));
+        // The standard places are not named twice, and nothing is added without a folder.
+        let standard = profile(&folders_with(None), 1);
+        for covered in [
+            "/Applications/Xcode.app/Contents/Developer",
+            "/Library/Developer/CommandLineTools",
+        ] {
+            assert_eq!(profile(&folders_with(Some(covered.into())), 1), standard);
+        }
+    }
+
+    #[test]
+    fn a_developer_folder_is_quoted_for_the_profile_language() {
+        let p = profile(
+            &folders_with(Some(r#"/opt/a "b"\c/Contents/Developer"#.into())),
+            1,
+        );
+        assert!(
+            p.contains(r#"(subpath "/opt/a \"b\"\\c/Contents/Developer")"#),
+            "{p}"
+        );
+        let p = profile(
+            &folders_with(Some(
+                r#"/Applications/X") (allow default.app/Contents/Developer"#.into(),
+            )),
+            1,
+        );
+        // The quote is escaped, so the rest stays inside the string.
+        assert!(
+            p.contains(r#"(subpath "/Applications/X\") (allow default.app")"#),
+            "{p}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_real_narrow_developer_folder_is_accepted() {
+        let (base, xcode) = fake_developer("Xcode_16.2.app/Contents/Developer");
+        assert_eq!(accept_developer_dir(&xcode, None), Some(xcode.clone()));
+        // Symbolic links resolve to the real path, which is what Seatbelt matches.
+        let link = base.join("link");
+        std::os::unix::fs::symlink(&xcode, &link).unwrap();
+        assert_eq!(accept_developer_dir(&link, None), Some(xcode.clone()));
+        // Relative, missing, a file, or a folder with no tools.
+        assert_eq!(accept_developer_dir(Path::new("Xcode.app"), None), None);
+        assert_eq!(accept_developer_dir(&base.join("missing"), None), None);
+        let file = base.join("file");
+        std::fs::write(&file, b"").unwrap();
+        assert_eq!(accept_developer_dir(&file, None), None);
+        assert_eq!(accept_developer_dir(&base, None), None);
+        // Too broad, whatever is in it.
+        for broad in ["/", "/Applications", "/Users", "/usr", "/private/var"] {
+            assert_eq!(
+                accept_developer_dir(Path::new(broad), None),
+                None,
+                "{broad}"
+            );
+        }
+        // The home folder, a parent of it, or a bundle around it.
+        assert_eq!(accept_developer_dir(&xcode, Some(&xcode)), None);
+        assert_eq!(accept_developer_dir(&xcode, Some(&xcode.join("me"))), None);
+        let (home_base, home) = fake_developer("home.app/Contents/Developer");
+        let bundle = home.parent().unwrap().parent().unwrap();
+        assert_eq!(accept_developer_dir(&home, Some(&bundle.join("me"))), None);
+        // A folder inside the home folder is fine.
+        let (in_home_base, in_home) =
+            fake_developer("me/Applications/Xcode-beta.app/Contents/Developer");
+        assert_eq!(
+            accept_developer_dir(&in_home, Some(&in_home_base.join("me"))),
+            Some(in_home)
+        );
+        for b in [base, home_base, in_home_base] {
+            let _ = std::fs::remove_dir_all(b);
+        }
+    }
+
+    #[test]
+    fn the_developer_folder_comes_from_the_variable_then_xcode_select() {
+        let (base, a) = fake_developer("A.app/Contents/Developer");
+        let b = base.join("B.app/Contents/Developer");
+        std::fs::create_dir_all(b.join("usr/bin")).unwrap();
+        let b = b.canonicalize().unwrap();
+        let from = |env: Option<&Path>, select: Option<&Path>| {
+            let select = select.map(Path::to_path_buf);
+            resolve_developer_dir(env.map(|p| p.as_os_str().to_owned()), || select, None)
+        };
+        assert_eq!(from(Some(&a), Some(&b)), Some(a.clone()));
+        assert_eq!(from(None, Some(&b)), Some(b.clone()));
+        // An empty or refused variable falls back to xcode-select.
+        assert_eq!(from(Some(Path::new("")), Some(&b)), Some(b.clone()));
+        assert_eq!(from(Some(Path::new("/")), Some(&b)), Some(b.clone()));
+        // Nothing acceptable: nothing extra.
+        assert_eq!(from(None, None), None);
+        assert_eq!(from(Some(Path::new("/Users")), Some(Path::new("/"))), None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn the_app_server_uses_the_developer_folder_the_profile_opened() {
+        let dev = Path::new("/Applications/Xcode_16.2.app/Contents/Developer");
+        let env = env_overrides(Path::new("/data/agent/codex-home"), 1, Some(dev));
+        assert!(env.contains(&("DEVELOPER_DIR".into(), dev.to_string_lossy().into_owned())));
+        let env = env_overrides(Path::new("/data/agent/codex-home"), 1, None);
+        assert!(!env.iter().any(|(k, _)| k == "DEVELOPER_DIR"));
+    }
+
     #[test]
     fn the_app_server_gets_our_proxy_and_a_private_temporary_folder() {
-        let env = env_overrides(Path::new("/data/agent/codex-home"), 4242);
+        let env = env_overrides(Path::new("/data/agent/codex-home"), 4242, None);
         let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
         assert_eq!(get("HTTPS_PROXY"), Some("http://127.0.0.1:4242"));
         assert_eq!(get("http_proxy"), Some("http://127.0.0.1:4242"));
@@ -626,8 +908,28 @@ mod tests {
             program: "/usr/bin".into(),
             codex_home: base.join("home"),
             sessions: base.join("sessions"),
+            developer: None,
         };
-        let p = profile(&f, 1);
+        // A renamed Xcode with a quote in its name: the profile still compiles and opens it,
+        // and nothing beside it.
+        let odd = base.join("Odd \"name\".app");
+        let developer = odd.join("Contents/Developer");
+        std::fs::create_dir_all(developer.join("usr/bin")).unwrap();
+        std::fs::write(odd.join("Contents/version.txt"), b"16.2").unwrap();
+        std::fs::write(base.join("beside.txt"), b"no").unwrap();
+        let p = profile(
+            &Folders {
+                developer: Some(developer),
+                ..f
+            },
+            1,
+        );
+        let f = Folders {
+            program: "/usr/bin".into(),
+            codex_home: base.join("home"),
+            sessions: base.join("sessions"),
+            developer: None,
+        };
         let run = |script: &str| {
             std::process::Command::new("/usr/bin/sandbox-exec")
                 .args(["-p", &p, "/bin/sh", "-c", script])
@@ -635,6 +937,14 @@ mod tests {
                 .output()
                 .unwrap()
         };
+        let version = odd.join("Contents/version.txt");
+        let read = run(&format!("cat '{}'", version.display()));
+        assert_eq!(String::from_utf8_lossy(&read.stdout), "16.2", "{read:?}");
+        assert!(
+            !run(&format!("cat '{}'", base.join("beside.txt").display()))
+                .status
+                .success()
+        );
         let inside = f.sessions.join("a.txt");
         assert!(run(&format!("echo hi > '{}'", inside.display()))
             .status
@@ -690,6 +1000,7 @@ mod live {
             program: codex.parent().unwrap().canonicalize().unwrap(),
             codex_home: home.canonicalize().unwrap(),
             sessions: sessions.canonicalize().unwrap(),
+            developer: developer_dir(),
         };
         let proxy = Proxy::start(pid_owns_connection).await.unwrap();
         let p = AgentProcess::start_in(
@@ -731,6 +1042,7 @@ mod live {
             program: codex.parent().unwrap().canonicalize().unwrap(),
             codex_home: home.canonicalize().unwrap(),
             sessions: sessions.canonicalize().unwrap(),
+            developer: developer_dir(),
         };
         let work = work.canonicalize().unwrap();
         let proxy = Proxy::start(pid_owns_connection).await.unwrap();

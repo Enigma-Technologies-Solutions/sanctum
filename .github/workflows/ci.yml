@@ -115,9 +115,10 @@ jobs:
       - name: Build the development app
         run: pnpm test:e2e:build
 
-      # The fake Codex runs /usr/bin/python3 inside Sanctum's sandbox, which may read only
-      # the Command Line Tools or /Applications/Xcode.app. The runner selects a versioned
-      # Xcode (/Applications/Xcode_16.x.app), so python would be refused and Codex never start.
+      # The fake Codex runs /usr/bin/python3 inside Sanctum's sandbox. The runner selects a
+      # versioned Xcode (/Applications/Xcode_16.x.app). The sandbox now also opens the selected
+      # developer folder (outer::developer_dir), but this step stays until a run without it
+      # has shown the e2e tests pass on the runner's own Xcode.
       - name: Use the Command Line Tools
         run: |
           sudo xcode-select -s /Library/Developer/CommandLineTools

@@ -284,6 +284,11 @@ impl AgentState {
             program: real(program.parent().unwrap_or(program))?,
             codex_home: real(&self.home)?,
             sessions: real(&self.sessions_dir)?,
+            // Runs `xcode-select`, which can take a moment.
+            developer: tokio::task::spawn_blocking(super::outer::developer_dir)
+                .await
+                .ok()
+                .flatten(),
         };
         let outer = super::process::Outer {
             proxy: &proxy,
