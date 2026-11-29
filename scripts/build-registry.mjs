@@ -21,11 +21,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRegistry, diffDir, readProductionAnchors, writeRegistry } from './lib/registry.mjs';
+import { buildRegistry, diffDir, isBrandImage, readProductionAnchors, writeRegistry } from './lib/registry.mjs';
 import { renderHomeTools, renderSite, renderSitemap } from './lib/site.mjs';
-
-/** Social images are drawn by scripts/gen-brand.mjs, not by this builder: leave them alone. */
-const isBrandImage = (rel) => /^[^/]+\/og\.png$/.test(rel);
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 

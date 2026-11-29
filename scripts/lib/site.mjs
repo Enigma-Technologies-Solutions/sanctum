@@ -121,6 +121,9 @@ function card(entry, depth) {
       </article>`;
 }
 
+/** "A", "A and B", "A, B and C". */
+const listNames = (n) => (n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+
 function indexPage({ config, index, sitePages }) {
   const cards = sitePages.map((p) => card(p.entry, 1)).join('\n');
   const body = `    <p class="eyebrow">Signed tools</p>
@@ -141,6 +144,9 @@ function indexPage({ config, index, sitePages }) {
     description: `Single-file tools signed by ${config.name}. Download a .sanctum file and open it in Sanctum.`,
     canonical: `${config.site_url}/apps/`,
     depth: 1,
+    image: 'apps/og.png',
+    imageAlt: `Signed tools for Sanctum: ${listNames(sitePages.slice(0, 4).map((p) => p.entry.name))}, each shown open in its window.`,
+    siteUrl: config.site_url,
     body,
   });
 }

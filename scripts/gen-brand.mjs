@@ -11,7 +11,8 @@
 // icons  src-tauri/icons/icon.png, web favicons (ico, 32/192/512 png, apple touch icon)
 // site   web/assets/og.png, the social card for the home page
 // apps   web/apps/<app_id>/og.png, one social card per signed tool (from the registry index),
-//        showing the tool's overview scene from scripts/lib/tool-mocks
+//        showing the tool's overview scene from scripts/lib/tool-mocks, and web/apps/og.png
+//        for the list page, showing up to four of those scenes together
 // blog   web/blog/<slug>/cover.png (1200x630) and thumb.png (600x400), from blog-src/*.md.
 //        Drafts (`draft: "true"`) are skipped: web/ is what deploys, and a draft's cover
 //        would publish its title. With --preview DIR every post, drafts included, is drawn
@@ -141,9 +142,42 @@ h1{margin:0;font:800 ${titleSize}px/1.02 Poppins,sans-serif;letter-spacing:-.02e
 </style><div class="c"><div class="t"><div class="bar"></div><div class="k">Signed tool for Sanctum</div><h1>${esc(a.name)}</h1><div class="s">${esc(a.summary)}</div></div><div class="f">${esc(foot)}</div><div class="w"><div class="mock-window mock-window--xl"><div class="mock-window__frame"><div class="mock-window__bar"><span class="mock-window__lights"><i></i><i></i><i></i></span><span class="mock-window__title">${esc(name)}</span></div><div class="mock-window__screen tk">${scene}</div></div></div></div></div>`;
 }
 
+/** One tool's overview scene in a window, laid out at the per-tool card's width (760px). */
+const sceneWindow = (id) => `<div class="mock-window mock-window--xl"><div class="mock-window__frame"><div class="mock-window__bar"><span class="mock-window__lights"><i></i><i></i><i></i></span><span class="mock-window__title">${esc(TOOLS[id].name)}</span></div><div class="mock-window__screen tk">${toolScene(id, 'overview.png')}</div></div></div>`;
+
+/**
+ * The social card for the list page (/apps/): a title and one line on the left, and on the
+ * right up to four tools' overview windows in a staggered 2x2 grid that runs off the right
+ * and bottom edges. Each window is laid out exactly as on its own card, then scaled down.
+ */
+export function appsListCardHtml(apps) {
+  const ids = apps.map((a) => a.app_id).filter((id) => toolScene(id, 'overview.png')).slice(0, 4);
+  const title = 'Signed tools';
+  const sub = 'Single-file tools, each one signed by its publisher. Download one and open it in Sanctum.';
+  if (!ids.length) return cardHtml({ kicker: 'Sanctum', title, sub, foot: 'sanctum.enigma.sh/apps' });
+  // Grid cells, in card pixels. The right column sits lower, and both run off the edges.
+  const S = 0.46, CW = 760 * S, GAP = 20, X = 566, Y = 56, ROW = 316, DROP = 84;
+  const pos = ids.map((_, i) => ({ x: X + (i % 2) * (CW + GAP), y: Y + Math.floor(i / 2) * ROW + (i % 2) * DROP }));
+  const wins = ids.map((id, i) => `<div class="w" style="left:${pos[i].x}px;top:${pos[i].y}px">${sceneWindow(id)}</div>`).join('');
+  return `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="${pathToFileURL(join(repo, 'web/styles.css')).href}"><style>${fontFaces}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0A0A0A;color:#fff}
+.c{position:relative;width:1200px;height:630px;overflow:hidden;
+  background:radial-gradient(70% 90% at 100% 0%,rgba(251,255,0,.16),transparent 65%),#0A0A0A}
+.t{position:absolute;left:72px;top:72px;width:430px}
+.bar{width:56px;height:12px;background:#FBFF00;margin-bottom:30px}
+.k{font:700 18px 'Space Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:#FBFF00;margin-bottom:20px}
+h1{margin:0;font:800 88px/1.02 Poppins,sans-serif;letter-spacing:-.02em;color:#fff}
+.s{margin-top:24px;font:400 19px/1.45 'Space Mono',monospace;color:#9AA0A8}
+.f{position:absolute;left:72px;bottom:56px;font:400 15px 'Space Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#6B717A}
+.w{position:absolute;width:760px;transform:scale(${S});transform-origin:0 0}
+.w .mock-window__frame{border-color:rgba(255,255,255,.18);box-shadow:0 40px 90px -30px rgba(0,0,0,.8)}
+</style><div class="c"><div class="t"><div class="bar"></div><div class="k">Sanctum registry</div><h1>${esc(title)}</h1><div class="s">${esc(sub)}</div></div><div class="f">${esc(apps[0].publisher.name)}</div>${wins}</div>`;
+}
+
 function apps() {
   const index = JSON.parse(readFileSync(join(repo, 'web/registry/v1/index.json'), 'utf8'));
   for (const a of index.apps) shot(appCardHtml(a), join(repo, 'web/apps', a.app_id, 'og.png'), 1200, 630);
+  shot(appsListCardHtml(index.apps), join(repo, 'web/apps/og.png'), 1200, 630);
 }
 
 function blog(previewDir = null) {

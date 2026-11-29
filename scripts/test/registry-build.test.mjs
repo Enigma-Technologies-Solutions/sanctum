@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildRegistry, diffDir, writeRegistry } from '../lib/registry.mjs';
+import { buildRegistry, diffDir, isBrandImage, writeRegistry } from '../lib/registry.mjs';
 import { installLink, renderHomeTools, renderSite, renderSitemap } from '../lib/site.mjs';
 import { withoutDownloadScript } from '../lib/download.mjs';
 import { verifyRegistryDir } from '../lib/verify-registry.mjs';
@@ -497,16 +497,20 @@ test('files made by another generator are kept when the site is rewritten, but o
     const dir = join(w.dir, 'site');
     mkdirSync(join(dir, 'a'), { recursive: true });
     writeFileSync(join(dir, 'a/og.png'), 'img');
+    writeFileSync(join(dir, 'og.png'), 'img');
     writeFileSync(join(dir, 'a/other.txt'), 'x');
     const files = new Map([['a/index.html', Buffer.from('<p>')]]);
-    const preserve = (rel) => /^[^/]+\/og\.png$/.test(rel);
+    const preserve = isBrandImage;
     assert.deepEqual(diffDir(dir, files, { preserve }).sort(), ['missing: a/index.html', 'stale: a/other.txt']);
     writeRegistry(dir, files, { preserve });
-    assert.ok(existsSync(join(dir, 'a/og.png')), 'the social image survives');
+    assert.ok(existsSync(join(dir, 'a/og.png')), 'the per-tool social image survives');
+    assert.ok(existsSync(join(dir, 'og.png')), 'the list page social image survives');
     assert.ok(!existsSync(join(dir, 'a/other.txt')), 'anything else is removed');
+    mkdirSync(join(dir, 'a/b'));
+    writeFileSync(join(dir, 'a/b/og.png'), 'x');
     writeFileSync(join(dir, 'a/deep.png'), 'x');
-    writeFileSync(join(dir, 'og.png'), 'x');
-    assert.deepEqual(diffDir(dir, files, { preserve }).sort(), ['stale: a/deep.png', 'stale: og.png']);
+    writeFileSync(join(dir, 'a/og.jpg'), 'x');
+    assert.deepEqual(diffDir(dir, files, { preserve }).sort(), ['stale: a/b/og.png', 'stale: a/deep.png', 'stale: a/og.jpg']);
   } finally {
     w.cleanup();
   }
