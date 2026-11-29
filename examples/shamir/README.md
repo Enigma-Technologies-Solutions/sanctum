@@ -44,6 +44,8 @@ so the tool still asks for nothing. The fonts (Inter, Poppins, Space Mono) are e
   inlined.
 - `src/shamir-core.js` is the crypto core (no DOM, no network).
 - `index.html` is the built single file that you add to Sanctum.
+- `OFL.txt` is the SIL Open Font License 1.1 with the copyright lines for the fonts embedded in
+  `index.html`. The build does not read it.
 - `screens.mjs` holds the scenes for the registry screenshots (`node scripts/tool-screens.mjs shamir`).
 
 ## Rebuild

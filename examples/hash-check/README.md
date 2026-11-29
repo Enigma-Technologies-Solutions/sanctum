@@ -53,6 +53,8 @@ The tests (`node --test test/*.test.mjs`) check:
   inlined.
 - `src/hash-core.js` is the hashing and parsing core.
 - `index.html` is the built single file that you add to Sanctum.
+- `OFL.txt` is the SIL Open Font License 1.1 with the copyright lines for the fonts embedded in
+  `index.html`. The build does not read it.
 
 ## Rebuild
 

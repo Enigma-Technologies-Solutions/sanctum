@@ -13,6 +13,8 @@ and the footer. The design rules are in `docs/tool-design.md`.
   call it.
 - `build.mjs` inlines the core and the kit (`../_kit`) and writes `index.html`.
 - `test/core.test.mjs` tests the core and checks that the build works.
+- `OFL.txt` is the SIL Open Font License 1.1 with the copyright lines for the embedded fonts.
+  The build does not read it; keep it when you copy the folder.
 
 ## Start a new tool
 
