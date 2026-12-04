@@ -12,7 +12,7 @@
 # prints a secret. Re-running is safe: an existing certificate is reused if it matches.
 set -euo pipefail
 
-# The root key compiled into Sanctum (src-tauri/src/trust.rs). A bundle only shows
+# The root key compiled into Sanctum (COMPILED_ANCHORS in src-tauri/crates/sanctum-bundle/src/lib.rs). A bundle only shows
 # "Verified publisher" when its certificate was issued by this key.
 EXPECTED_ROOT="ed25519:GmNzEGh_57SWBOBLNV7kEnhykqoCkcCCMAnbkh0IVHY"
 

@@ -20,12 +20,12 @@ export const json = (o) => Buffer.from(`${JSON.stringify(o, null, 2)}\n`);
 
 // ── Trust anchors ─────────────────────────────────────────────────────────────
 
-/** The anchors compiled into the app, read from trust.rs so there is one source of truth. */
+/** The anchors compiled into the app, read from sanctum-bundle so there is one source of truth. */
 export function readProductionAnchors(repoRoot) {
-  const src = readFileSync(join(repoRoot, 'src-tauri/src/trust.rs'), 'utf8');
+  const src = readFileSync(join(repoRoot, 'src-tauri/crates/sanctum-bundle/src/lib.rs'), 'utf8');
   const block = /COMPILED_ANCHORS[^=]*=\s*&\[([\s\S]*?)\];/.exec(src)?.[1] ?? '';
   const anchors = [...block.matchAll(/"(ed25519:[A-Za-z0-9_-]{43})"\s*,\s*"([^"]+)"/g)].map((m) => ({ keyid: m[1], name: m[2] }));
-  if (!anchors.length) throw new Error('could not read the compiled-in anchors from src-tauri/src/trust.rs');
+  if (!anchors.length) throw new Error('could not read the compiled-in anchors from src-tauri/crates/sanctum-bundle/src/lib.rs');
   return anchors;
 }
 

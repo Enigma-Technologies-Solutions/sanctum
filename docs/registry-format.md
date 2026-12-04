@@ -417,7 +417,7 @@ anchors, the expected registry id, the previously seen serial, and the verdict. 
 `from_future`, `rollback`, `serial_replay`, `size_mismatch`, `hash_mismatch`.
 
 All keys in the vectors are test keys derived from public strings. A test fails if any of
-them appears in `src-tauri/src/trust.rs`.
+them appears in `COMPILED_ANCHORS` in `src-tauri/crates/sanctum-bundle/src/lib.rs`.
 
 ```bash
 node spec/registry/make-vectors.mjs          # regenerate (deterministic)

@@ -30,7 +30,7 @@ Some window titles that tell people a tool is untrusted also say "Sanctum". Thos
 
 ## 3. Who you trust
 
-A branded build should recognise your publisher, not Enigma's. The keys it trusts out of the box are compiled in, in `COMPILED_ANCHORS` in `src-tauri/src/trust.rs`. Replace Enigma's root key id and name with yours, then update the tests in that file that name the Enigma root.
+A branded build should recognise your publisher, not Enigma's. The keys it trusts out of the box are compiled in, in `COMPILED_ANCHORS` in `src-tauri/crates/sanctum-bundle/src/lib.rs` (the app and the `sanctum` command line both use it). Replace Enigma's root key id and name with yours, then update the tests that name the Enigma root in that file and in `src-tauri/src/trust.rs`.
 
 The root is a key you make with `keygen` and keep offline. It is used only to certify other keys:
 

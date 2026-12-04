@@ -14,7 +14,7 @@
 # from main; this script never commits or pushes.
 set -euo pipefail
 
-# The root key compiled into Sanctum (src-tauri/src/trust.rs).
+# The root key compiled into Sanctum (COMPILED_ANCHORS in src-tauri/crates/sanctum-bundle/src/lib.rs).
 EXPECTED_ROOT="ed25519:GmNzEGh_57SWBOBLNV7kEnhykqoCkcCCMAnbkh0IVHY"
 REGISTRY_ID="registry:sh.enigma.public"
 SCOPE="registry:sh.enigma."
