@@ -107,7 +107,7 @@ export interface BundleInstall extends IngestResult {
   warnings: string[];
 }
 
-/** A publisher key this build recognises, from src-tauri/src/trust.rs. */
+/** A publisher key this build recognises, from COMPILED_ANCHORS in src-tauri/crates/sanctum-bundle/src/lib.rs. */
 export interface TrustAnchorInfo {
   name: string;
   keyId: string;

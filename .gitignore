@@ -39,3 +39,6 @@ examples/**/*.sanctum
 
 # Blog draft previews (docs/blog.md, step 6)
 web/.blog-preview/
+
+# Claude Code local settings and agent worktrees
+.claude/

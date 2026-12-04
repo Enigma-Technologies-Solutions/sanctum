@@ -36,48 +36,8 @@ pub struct BundleInstall {
     pub warnings: Vec<String>,
 }
 
-/// Capabilities the scan found that the publisher did not declare.
-///
-/// Declared-but-unused is fine (the scan is advisory and publishers may over-declare).
-/// Detected-but-undeclared is not: either the declaration is wrong or the file is not what
-/// the publisher meant to sign.
-pub fn undeclared(detected: &[DetectedCapability], declared: &[DetectedCapability]) -> Vec<String> {
-    let union = |pick: fn(&DetectedCapability) -> Option<&Vec<String>>| -> Option<Vec<&String>> {
-        let mut any = false;
-        let mut all = Vec::new();
-        for d in declared {
-            if let Some(v) = pick(d) {
-                any = true;
-                all.extend(v.iter());
-            }
-        }
-        any.then_some(all)
-    };
-    let net = union(|c| match c {
-        DetectedCapability::Net(n) => Some(&n.net),
-        _ => None,
-    });
-    let card = union(|c| match c {
-        DetectedCapability::Smartcard(s) => Some(&s.smartcard),
-        _ => None,
-    });
-
-    detected
-        .iter()
-        .filter(|cap| match cap {
-            DetectedCapability::Feature(_) => !declared.contains(cap),
-            DetectedCapability::Net(n) => match &net {
-                None => true,
-                Some(all) => !n.net.iter().all(|h| all.contains(&h)),
-            },
-            DetectedCapability::Smartcard(s) => match &card {
-                None => true,
-                Some(all) => !s.smartcard.iter().all(|a| all.contains(&a)),
-            },
-        })
-        .map(|c| c.to_plain_language())
-        .collect()
-}
+/// Capabilities the scan found that the publisher did not declare (see `sanctum-scan`).
+pub use sanctum_scan::undeclared;
 
 fn parse_declared(raw: &[serde_json::Value]) -> Result<Vec<DetectedCapability>, String> {
     raw.iter()

@@ -13,6 +13,15 @@ section behind.
 
 ## [Unreleased]
 
+### Added
+
+- A `sanctum` command line with `scan` and `verify`. `scan` runs the app's capability scanner
+  on an HTML file or bundle and can fail a CI build when a release asks for more than its
+  declaration or the previous release. `verify` checks a `.sanctum` bundle the way Sanctum
+  does before installing it. Build it with `cargo install --path src-tauri/crates/sanctum-cli`;
+  see `docs/cli.md`. The scanner now lives in its own crate, `sanctum-scan`, shared by the
+  app and the command line.
+
 ### Fixed
 
 - Create could not run git, python3 or the other developer tools when the selected Xcode had

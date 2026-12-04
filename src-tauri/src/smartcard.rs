@@ -135,18 +135,9 @@ pub fn from_hex(s: &str) -> Result<Vec<u8>, BrokerError> {
 
 // ── AID validation ────────────────────────────────────────────────────────────
 
-/// Is `aid` a syntactically valid application identifier?
-///
-/// ISO 7816-4 puts an AID at 5–16 bytes. The string form used throughout
-/// Sanctum is lowercase hex with no separators, because that is what both the
-/// static scan and the approval record store — comparing anything else risks
-/// two spellings of one applet where only one of them is approved.
-pub fn is_valid_aid(aid: &str) -> bool {
-    let len = aid.len();
-    (10..=32).contains(&len)
-        && len.is_multiple_of(2)
-        && aid.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
+/// Is `aid` a syntactically valid application identifier? Defined in `sanctum-scan`,
+/// which the static scan shares with the CLI.
+pub use sanctum_scan::is_valid_aid;
 
 /// Normalise an AID for comparison, rejecting anything not well-formed.
 pub fn normalize_aid(aid: &str) -> Result<String, BrokerError> {

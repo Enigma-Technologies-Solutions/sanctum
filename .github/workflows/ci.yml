@@ -73,14 +73,20 @@ jobs:
       - name: cargo test
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      # The bundle crate is a path dependency, so the commands above do not cover it.
-      - name: sanctum-bundle (fmt, clippy, test)
+      # The crates under src-tauri/crates are path dependencies or separate binaries, so the
+      # commands above do not run their own tests or lints. sanctum-cli's tests verify every
+      # bundle published in web/registry/v1/bundles.
+      - name: Crates (fmt, clippy, test)
         run: |
           set -euo pipefail
-          m=src-tauri/crates/sanctum-bundle/Cargo.toml
-          cargo fmt --manifest-path "$m" -- --check
-          cargo clippy --manifest-path "$m" --all-targets -- -D warnings
-          cargo test --manifest-path "$m"
+          for c in sanctum-bundle sanctum-scan sanctum-cli; do
+            m=src-tauri/crates/$c/Cargo.toml
+            echo "::group::$c"
+            cargo fmt --manifest-path "$m" -- --check
+            cargo clippy --manifest-path "$m" --all-targets -- -D warnings
+            cargo test --manifest-path "$m"
+            echo "::endgroup::"
+          done
 
   # ── End to end (macOS) ─────────────────────────────────────────────────────
   # The real app (a development build) driven through its windows, with a fake Codex under
