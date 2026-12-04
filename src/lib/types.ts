@@ -107,6 +107,23 @@ export interface BundleInstall extends IngestResult {
   warnings: string[];
 }
 
+/** An installed app and an update for it are signed by different keys. */
+export interface PublisherChange {
+  appId: string;
+  toolName: string;
+  installedKey: string;
+  installedPublisher: string | null;
+  newKey: string;
+  newPublisher: string | null;
+}
+
+/** Why ingest_bundle_from_path refused a bundle. `code` is stable. */
+export interface BundleInstallError {
+  code: "publisher_changed" | "refused";
+  message: string;
+  publisherChange: PublisherChange | null;
+}
+
 /** A publisher key this build recognises, from COMPILED_ANCHORS in src-tauri/crates/sanctum-bundle/src/lib.rs. */
 export interface TrustAnchorInfo {
   name: string;

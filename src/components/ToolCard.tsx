@@ -5,6 +5,7 @@ import { useState, useCallback } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { type ToolWithVersion, shortSha, formatBytes } from "@/lib/types";
 import { Commands } from "@/lib/commands";
+import { installBundle } from "@/lib/installBundle";
 import { PermissionBadge } from "./PermissionBadge";
 import { PublisherBadge } from "./PublisherBadge";
 import { OriginBadge } from "./OriginBadge";
@@ -88,7 +89,7 @@ export function ToolCard({ item, onRun, onInspect, onDeleted, onUpdated }: ToolC
     setUpdating(true); setUpdateError(null);
     try {
       const result = path.endsWith(".sanctum")
-        ? await Commands.ingestBundleFromPath(path)
+        ? await installBundle(path)
         : null;
       if (result) {
         if (result.tool.id !== tool.id) {

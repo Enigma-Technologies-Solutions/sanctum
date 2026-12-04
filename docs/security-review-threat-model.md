@@ -109,6 +109,21 @@ unchecked.
 and WebKitGTK follows the Linux distribution, which often lags. A renderer exploit in a tool gets
 what it would get in a browser tab, but on an engine that may be older than the user's browser.
 
+**F9. An update could change publisher (high, fixed).** Found 2026-11-27. `install_bundle_inner`
+checked an update for an installed `app_id` only against downgrades and same-version different
+bytes. A bundle with the same `app_id` and a higher version, signed by any key (an unknown signer
+installs with a warning), replaced the tool. It kept the tool's id, so its origin and stored data,
+and its approvals, and the provenance upsert then recorded the new key. Getting someone to open
+one file was enough to read, for example, OTP Vault's secrets.
+Fix: an update must be signed by the key recorded for the app's latest install. A different key
+is refused with `publisher_changed` before anything is written. Only the user can override it,
+for a file they opened, after a dialog that names both publishers and both keys. A replaced
+tool keeps its data, as the dialog says, but loses its approvals. A registry install never
+overrides. The provenance upsert can no longer give an existing record another key unless the
+user chose that replacement: it is checked before anything is written, and the upsert itself
+changes no row otherwise. Tests: `commands::bundle::tests` (the publisher pin) and
+`registry::install::tests::a_registry_never_replaces_the_publisher_of_an_installed_tool`.
+
 ## What holds
 
 - Path handling in the tool protocol (`normalize_within`) and tool identity, which comes from the

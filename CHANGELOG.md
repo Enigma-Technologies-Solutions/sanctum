@@ -29,6 +29,15 @@ section behind.
   now also opens the developer folder that `xcode-select` or `DEVELOPER_DIR` names, after
   checking that it is a real developer folder and not a broad part of the disk.
 
+### Security
+
+- An update for an installed tool must now be signed by the same key as the installed version.
+  Before, a `.sanctum` file for the same app with a higher version, signed by anyone, replaced
+  the tool and could read what it had stored. A file signed by another key is now refused, and
+  nothing changes. If you opened the file yourself, Sanctum shows both publishers and both keys
+  and lets you replace the tool anyway: it keeps its stored data and starts with no approvals.
+  A registry never replaces a tool's publisher.
+
 ## [0.3.1] - 2026-11-24
 
 ### Fixed
