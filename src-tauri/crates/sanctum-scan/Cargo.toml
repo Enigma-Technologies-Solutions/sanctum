@@ -1,0 +1,15 @@
+[package]
+name = "sanctum-scan"
+version = "0.1.0"
+edition = "2021"
+description = "Sanctum's static capability scan for single-file HTML tools"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+name = "sanctum_scan"
+path = "src/lib.rs"
+
+[dependencies]
+regex = "1"
+serde = { version = "1", features = ["derive"] }

@@ -12,12 +12,8 @@
 
 use sanctum_bundle::{parse_key_id, Anchor};
 
-/// `(key id, display name)`. Key ids are public. The matching private keys are never stored
-/// in this repository. The root signs publisher certificates only; it does not sign tools.
-const COMPILED_ANCHORS: &[(&str, &str)] = &[(
-    "ed25519:GmNzEGh_57SWBOBLNV7kEnhykqoCkcCCMAnbkh0IVHY",
-    "Enigma Technologies Solutions",
-)];
+// The list lives in `sanctum-bundle` so the `sanctum` CLI trusts exactly the same keys.
+use sanctum_bundle::COMPILED_ANCHORS;
 
 /// A trust anchor as shown in Settings. Public information only.
 #[derive(Debug, Clone, serde::Serialize)]

@@ -398,6 +398,19 @@ pub fn certificate_covers_registry(
     Ok(())
 }
 
+// ── Compiled-in trust anchors ─────────────────────────────────────────────────
+
+/// The trust anchors built into Sanctum and the `sanctum` CLI, as `(key id, display name)`.
+///
+/// Key ids are public. The matching private keys are never stored in this repository. The
+/// Enigma root (generated 2026-09-30, private half kept offline by the maintainer) signs
+/// publisher certificates only; it does not sign tools. An anchor says who a publisher is;
+/// it never says what a tool may do.
+pub const COMPILED_ANCHORS: &[(&str, &str)] = &[(
+    "ed25519:GmNzEGh_57SWBOBLNV7kEnhykqoCkcCCMAnbkh0IVHY",
+    "Enigma Technologies Solutions",
+)];
+
 // ── Verification ──────────────────────────────────────────────────────────────
 
 pub fn parse_bundle(json: &str) -> Result<Bundle, VerifyError> {
