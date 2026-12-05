@@ -1,8 +1,8 @@
 {
   "format": "sanctum-registry-revocations/1",
   "registry": "registry:sh.enigma.public",
-  "serial": 8,
-  "issued_at": 1795456923,
-  "expires": 1798048923,
+  "serial": 9,
+  "issued_at": 1796495813,
+  "expires": 1799087813,
   "entries": []
 }
