@@ -3,9 +3,9 @@
   "id": "registry:sh.enigma.public",
   "name": "Enigma Technologies Solutions",
   "kind": "public",
-  "serial": 10,
-  "issued_at": 1795456923,
-  "expires": 1826992923,
+  "serial": 11,
+  "issued_at": 1796495813,
+  "expires": 1828031813,
   "revocations": "revocations.json",
   "apps": [
     {
