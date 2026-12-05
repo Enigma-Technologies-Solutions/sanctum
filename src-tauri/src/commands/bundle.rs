@@ -59,7 +59,8 @@ pub struct PublisherChange {
 pub struct InstallError {
     pub code: &'static str,
     pub message: String,
-    pub publisher_change: Option<PublisherChange>,
+    /// Boxed so `Result<_, InstallError>` stays small (clippy::result_large_err).
+    pub publisher_change: Option<Box<PublisherChange>>,
 }
 
 impl std::fmt::Display for InstallError {
@@ -228,14 +229,14 @@ pub async fn install_bundle_inner(
                             publisher_label(new_name.as_deref()),
                             v.signer_key,
                         ),
-                        publisher_change: Some(PublisherChange {
+                        publisher_change: Some(Box::new(PublisherChange {
                             app_id: st.app_id.clone(),
                             tool_name,
                             installed_key,
                             installed_publisher: installed_name,
                             new_key: v.signer_key.clone(),
                             new_publisher: new_name,
-                        }),
+                        })),
                     });
                 }
                 publisher_replaced = true;
@@ -1149,14 +1150,14 @@ mod tests {
         let e = InstallError {
             code: "publisher_changed",
             message: "m".into(),
-            publisher_change: Some(PublisherChange {
+            publisher_change: Some(Box::new(PublisherChange {
                 app_id: "a".into(),
                 tool_name: "t".into(),
                 installed_key: "k1".into(),
                 installed_publisher: None,
                 new_key: "k2".into(),
                 new_publisher: Some("P".into()),
-            }),
+            })),
         };
         let v = serde_json::to_value(&e).unwrap();
         assert_eq!(v["code"], "publisher_changed");
