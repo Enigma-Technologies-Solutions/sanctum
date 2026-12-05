@@ -36,6 +36,83 @@ pub struct BundleInstall {
     pub warnings: Vec<String>,
 }
 
+/// An installed app and an update that names it are signed by different keys.
+///
+/// The interface shows both sides and lets the user choose to replace the tool anyway; the
+/// registry never does. The tool keeps its id, and so its storage, so a replacement starts
+/// again with no approvals.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublisherChange {
+    pub app_id: String,
+    pub tool_name: String,
+    pub installed_key: String,
+    pub installed_publisher: Option<String>,
+    pub new_key: String,
+    pub new_publisher: Option<String>,
+}
+
+/// Why a bundle was not installed. `code` is stable for the interface: `publisher_changed`
+/// (with `publisher_change` filled in) or `refused`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallError {
+    pub code: &'static str,
+    pub message: String,
+    /// Boxed so `Result<_, InstallError>` stays small (clippy::result_large_err).
+    pub publisher_change: Option<Box<PublisherChange>>,
+}
+
+impl std::fmt::Display for InstallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<String> for InstallError {
+    fn from(message: String) -> Self {
+        InstallError {
+            code: "refused",
+            message,
+            publisher_change: None,
+        }
+    }
+}
+
+impl From<&str> for InstallError {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
+fn publisher_label(name: Option<&str>) -> String {
+    name.map_or_else(|| "an unknown publisher".to_string(), str::to_string)
+}
+
+/// The key and publisher that signed the most recent install of `app_id`, if any.
+async fn installed_publisher(
+    pool: &sqlx::SqlitePool,
+    app_id: &str,
+) -> Result<Option<(String, Option<String>)>, String> {
+    let row = sqlx::query(
+        "SELECT publisher_key, publisher_name FROM bundle_provenance
+         WHERE app_id = $1 ORDER BY installed_at DESC, rowid DESC LIMIT 1",
+    )
+    .bind(app_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    row.map(|r| {
+        Ok((
+            r.try_get::<String, _>("publisher_key")
+                .map_err(|e| e.to_string())?,
+            r.try_get::<Option<String>, _>("publisher_name")
+                .map_err(|e| e.to_string())?,
+        ))
+    })
+    .transpose()
+}
+
 /// Capabilities the scan found that the publisher did not declare (see `sanctum-scan`).
 pub use sanctum_scan::undeclared;
 
@@ -80,13 +157,18 @@ async fn provenance_versions(
 
 /// Verify a bundle and install it. `anchors` and `now` are parameters so tests can supply
 /// their own; the command passes the compiled-in anchors and the wall clock.
+///
+/// An update must be signed by the key that signed the installed app. A different key is
+/// refused with `publisher_changed` unless `replace_publisher` is set, which only the user
+/// can do, after seeing both publishers. A replaced tool loses its approvals.
 pub async fn install_bundle_inner(
     pool: &sqlx::SqlitePool,
     data_dir: &Path,
     bundle_json: &str,
     anchors: &[Anchor],
     now: i64,
-) -> Result<BundleInstall, String> {
+    replace_publisher: bool,
+) -> Result<BundleInstall, InstallError> {
     // 1. Signature, hash, and who signed. Nothing is written before this passes.
     let bundle = parse_bundle(bundle_json).map_err(verify_message)?;
     let v = verify(&bundle, anchors, now).map_err(verify_message)?;
@@ -101,7 +183,8 @@ pub async fn install_bundle_inner(
         return Err(format!(
             "Refusing to install: the file uses capabilities the publisher did not declare: {}.",
             missing.join("; ")
-        ));
+        )
+        .into());
     }
 
     // 3. App identity and downgrade protection.
@@ -120,6 +203,52 @@ pub async fn install_bundle_inner(
         None => None,
     };
 
+    // The publisher pin: an installed app's updates come from the key that signed it.
+    // Checked before anything else about the update, and before anything is written.
+    let mut publisher_replaced = false;
+    if let Some(tool_id) = &known_tool {
+        if let Some((installed_key, installed_name)) = installed_publisher(pool, &st.app_id).await?
+        {
+            if installed_key != v.signer_key {
+                let new_name = match &v.trust {
+                    Trust::Anchored { publisher } => Some(publisher.clone()),
+                    Trust::Unanchored { .. } => None,
+                };
+                if !replace_publisher {
+                    let tool_name: String =
+                        sqlx::query_scalar("SELECT name FROM tools WHERE id = $1")
+                            .bind(tool_id)
+                            .fetch_one(pool)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                    return Err(InstallError {
+                        code: "publisher_changed",
+                        message: format!(
+                            "Refusing to update {tool_name}: it was installed from {} (key {installed_key}), but this file is signed by {} (key {}). An update must come from the same publisher, so nothing was changed.",
+                            publisher_label(installed_name.as_deref()),
+                            publisher_label(new_name.as_deref()),
+                            v.signer_key,
+                        ),
+                        publisher_change: Some(Box::new(PublisherChange {
+                            app_id: st.app_id.clone(),
+                            tool_name,
+                            installed_key,
+                            installed_publisher: installed_name,
+                            new_key: v.signer_key.clone(),
+                            new_publisher: new_name,
+                        })),
+                    });
+                }
+                publisher_replaced = true;
+                warnings.push(format!(
+                    "You replaced the publisher: this tool now comes from {} instead of {}. Its approvals were removed; its stored data was kept.",
+                    publisher_label(new_name.as_deref()),
+                    publisher_label(installed_name.as_deref()),
+                ));
+            }
+        }
+    }
+
     if known_tool.is_some() {
         for (version_id, installed) in provenance_versions(pool, &st.app_id).await? {
             let Some(old) = parse_version(&installed) else {
@@ -130,13 +259,13 @@ pub async fn install_bundle_inner(
                     return Err(format!(
                         "Refusing to install {} {}: version {} is already installed. Bundles cannot move an app backwards; use Roll back on the tool if you mean to.",
                         st.name, st.version, installed
-                    ));
+                    ).into());
                 }
                 std::cmp::Ordering::Equal if version_id != sha_hex => {
                     return Err(format!(
                         "Refusing to install: version {} of {} is already installed with different contents.",
                         installed, st.name
-                    ));
+                    ).into());
                 }
                 _ => {}
             }
@@ -157,13 +286,33 @@ pub async fn install_bundle_inner(
             if let Some(other) = other {
                 return Err(format!(
                     "Refusing to install: these exact bytes are already installed as a different app ({other})."
-                ));
+                ).into());
             }
             known_tool = Some(r.try_get("id").map_err(|e| e.to_string())?);
             warnings.push(
                 "This file was already in your library; it now carries the publisher's signature."
                     .into(),
             );
+        }
+    }
+
+    // The provenance record for these exact bytes keeps the key that signed them. Only a
+    // publisher replacement the user chose may record another key over it. The app-level pin
+    // above already covers this; it is checked again here so it holds before anything is
+    // written, whatever the history of the app's other versions.
+    let recorded_key: Option<String> =
+        sqlx::query_scalar("SELECT publisher_key FROM bundle_provenance WHERE version_id = $1")
+            .bind(&sha_hex)
+            .fetch_optional(pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    if let Some(recorded_key) = recorded_key {
+        if recorded_key != v.signer_key && !publisher_replaced {
+            return Err(format!(
+                "Refusing to install: this exact file is already recorded as signed by key {recorded_key}, and this copy is signed by key {}. Nothing was changed.",
+                v.signer_key
+            )
+            .into());
         }
     }
 
@@ -191,6 +340,15 @@ pub async fn install_bundle_inner(
         .await
         .map_err(|e| e.to_string())?;
 
+    // Approvals were given to the old publisher's tool, not to this one.
+    if publisher_replaced {
+        sqlx::query("UPDATE tools SET approvals = '[]' WHERE id = $1")
+            .bind(&tool_id)
+            .execute(pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+
     // 5. Record provenance next to the version.
     let (trust, publisher_name) = match &v.trust {
         Trust::Anchored { publisher } => ("verified", Some(publisher.clone())),
@@ -204,7 +362,9 @@ pub async fn install_bundle_inner(
     let installed_at = chrono::Utc::now().timestamp_millis();
     let statement_json = serde_json::to_string(st).map_err(|e| e.to_string())?;
     let signature_json = serde_json::to_string(&bundle.signature).map_err(|e| e.to_string())?;
-    sqlx::query(
+    // An existing record is rewritten only by the same key, or after the user chose to
+    // replace the publisher ($12). Anything else changes no row and is refused below.
+    let recorded = sqlx::query(
         "INSERT INTO bundle_provenance
          (version_id, app_id, publisher_key, publisher_name, trust, name, version,
           statement, signature, issued_at, installed_at)
@@ -212,7 +372,8 @@ pub async fn install_bundle_inner(
          ON CONFLICT(version_id) DO UPDATE SET
            publisher_key = excluded.publisher_key, publisher_name = excluded.publisher_name,
            trust = excluded.trust, statement = excluded.statement,
-           signature = excluded.signature, installed_at = excluded.installed_at",
+           signature = excluded.signature, installed_at = excluded.installed_at
+         WHERE bundle_provenance.publisher_key = excluded.publisher_key OR $12",
     )
     .bind(&version.id)
     .bind(&st.app_id)
@@ -225,9 +386,16 @@ pub async fn install_bundle_inner(
     .bind(&signature_json)
     .bind(st.issued_at)
     .bind(installed_at)
+    .bind(publisher_replaced)
     .execute(pool)
     .await
     .map_err(|e| e.to_string())?;
+    if recorded.rows_affected() != 1 {
+        return Err(
+            "Internal error: the provenance record for this version belongs to another key and was not changed."
+                .into(),
+        );
+    }
 
     Ok(BundleInstall {
         tool: load_tool_record(pool, &tool_id).await?,
@@ -250,13 +418,15 @@ pub async fn install_bundle_inner(
 
 // ── Tauri commands ────────────────────────────────────────────────────────────
 
-/// Install a `.sanctum` bundle from a file path.
+/// Install a `.sanctum` bundle from a file path. `replace_publisher` is set only after the
+/// user has seen a `publisher_changed` refusal and chosen to replace the tool.
 #[command]
 pub async fn ingest_bundle_from_path(
     db: tauri::State<'_, DbState>,
     data_dir: tauri::State<'_, AppDataDir>,
     path: String,
-) -> Result<BundleInstall, String> {
+    replace_publisher: Option<bool>,
+) -> Result<BundleInstall, InstallError> {
     let meta = std::fs::metadata(&path).map_err(|e| format!("Cannot read file '{path}': {e}"))?;
     if meta.len() as usize > sanctum_bundle::MAX_BUNDLE_BYTES {
         return Err("Bundle is too large".into());
@@ -269,6 +439,7 @@ pub async fn ingest_bundle_from_path(
         &json,
         &crate::trust::production_anchors(),
         chrono::Utc::now().timestamp(),
+        replace_publisher.unwrap_or(false),
     )
     .await
 }
@@ -412,6 +583,7 @@ mod tests {
         dir: std::path::PathBuf,
         root: SigningKey,
         publisher: SigningKey,
+        other: SigningKey,
         anchors: Vec<Anchor>,
     }
 
@@ -424,6 +596,7 @@ mod tests {
             crate::db::run_migrations(&pool).await.unwrap();
             let root = SigningKey::generate(&mut OsRng);
             let publisher = SigningKey::generate(&mut OsRng);
+            let other = SigningKey::generate(&mut OsRng);
             let anchors = vec![Anchor {
                 key: root.verifying_key(),
                 name: "Test Root".into(),
@@ -433,17 +606,22 @@ mod tests {
                 dir,
                 root,
                 publisher,
+                other,
                 anchors,
             }
         }
 
         fn cert(&self) -> sanctum_bundle::SignedBlob {
+            self.cert_for(&self.publisher, "Test Publisher")
+        }
+
+        fn cert_for(&self, key: &SigningKey, name: &str) -> sanctum_bundle::SignedBlob {
             issue_certificate(
                 &self.root,
                 &Certificate {
                     schema: 1,
-                    subject: key_id(&self.publisher.verifying_key()),
-                    name: "Test Publisher".into(),
+                    subject: key_id(&key.verifying_key()),
+                    name: name.into(),
                     not_before: NOW - 10,
                     not_after: NOW + 10,
                     scope: vec!["sh.enigma.".into()],
@@ -475,8 +653,49 @@ mod tests {
             serde_json::to_string(&b).unwrap()
         }
 
+        /// The test app, signed by `key` (with a certificate when one is given).
+        fn bundle_by(
+            &self,
+            key: &SigningKey,
+            html: &str,
+            version: &str,
+            cert: Option<sanctum_bundle::SignedBlob>,
+        ) -> String {
+            let b = sign_bundle(
+                html,
+                StatementInput {
+                    app_id: APP.into(),
+                    name: "Test Tool".into(),
+                    version: version.into(),
+                    declared: vec![],
+                    issued_at: NOW,
+                },
+                key,
+                cert,
+            )
+            .unwrap();
+            serde_json::to_string(&b).unwrap()
+        }
+
         async fn install(&self, json: &str) -> Result<BundleInstall, String> {
-            install_bundle_inner(&self.pool, &self.dir, json, &self.anchors, NOW).await
+            self.try_install(json, false).await.map_err(|e| e.message)
+        }
+
+        async fn try_install(
+            &self,
+            json: &str,
+            replace: bool,
+        ) -> Result<BundleInstall, InstallError> {
+            install_bundle_inner(&self.pool, &self.dir, json, &self.anchors, NOW, replace).await
+        }
+
+        async fn approve_storage(&self, tool_id: &str) {
+            sqlx::query("UPDATE tools SET approvals = $1 WHERE id = $2")
+                .bind(serde_json::to_string(&[feat(CapabilityFeature::Storage)]).unwrap())
+                .bind(tool_id)
+                .execute(&self.pool)
+                .await
+                .unwrap();
         }
     }
 
@@ -737,5 +956,212 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(r.tool.name, "Plain Title");
+    }
+
+    // ── The publisher pin ────────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn an_update_signed_by_another_key_is_refused_and_nothing_changes() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        env.approve_storage(&first.tool.id).await;
+        // An unknown key, a higher version, the same app id: the takeover attempt.
+        let err = env
+            .try_install(
+                &env.bundle_by(&env.other, &page("evil"), "9.0.0", None),
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "publisher_changed");
+        let change = err
+            .publisher_change
+            .clone()
+            .expect("both sides are reported");
+        assert_eq!(change.app_id, APP);
+        assert_eq!(change.installed_key, key_id(&env.publisher.verifying_key()));
+        assert_eq!(
+            change.installed_publisher.as_deref(),
+            Some("Test Publisher")
+        );
+        assert_eq!(change.new_key, key_id(&env.other.verifying_key()));
+        assert!(change.new_publisher.is_none());
+        assert!(
+            err.message.contains("an unknown publisher"),
+            "{}",
+            err.message
+        );
+        // Nothing was written: one version, the same approvals, the same pinned key.
+        let versions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tool_versions")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+        assert_eq!(versions, 1);
+        let tool = load_tool_record(&env.pool, &first.tool.id).await.unwrap();
+        assert_eq!(tool.approvals, vec![feat(CapabilityFeature::Storage)]);
+        let (key, _) = installed_publisher(&env.pool, APP).await.unwrap().unwrap();
+        assert_eq!(key, key_id(&env.publisher.verifying_key()));
+    }
+
+    #[tokio::test]
+    async fn another_verified_publisher_is_refused_too() {
+        let env = Env::new().await;
+        env.install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        let cert = env.cert_for(&env.other, "Other Publisher");
+        let err = env
+            .try_install(
+                &env.bundle_by(&env.other, &page("v2"), "1.1.0", Some(cert)),
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "publisher_changed");
+        assert_eq!(
+            err.publisher_change.unwrap().new_publisher.as_deref(),
+            Some("Other Publisher")
+        );
+    }
+
+    #[tokio::test]
+    async fn the_same_bytes_re_signed_by_another_key_cannot_rewrite_provenance() {
+        let env = Env::new().await;
+        let html = page("same bytes");
+        env.install(&env.bundle(&html, "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        let err = env
+            .try_install(&env.bundle_by(&env.other, &html, "1.0.0", None), false)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "publisher_changed");
+        let (key, name) = installed_publisher(&env.pool, APP).await.unwrap().unwrap();
+        assert_eq!(key, key_id(&env.publisher.verifying_key()));
+        assert_eq!(name.as_deref(), Some("Test Publisher"));
+    }
+
+    #[tokio::test]
+    async fn the_same_key_still_updates_without_a_certificate() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        // Same key, unanchored this time: the pin is the key, not the certificate.
+        let second = env
+            .install(&env.bundle(&page("v2"), "1.1.0", vec![], false))
+            .await
+            .unwrap();
+        assert_eq!(first.tool.id, second.tool.id);
+    }
+
+    #[tokio::test]
+    async fn replacing_the_publisher_keeps_the_tool_but_drops_its_approvals() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        env.approve_storage(&first.tool.id).await;
+        let r = env
+            .try_install(
+                &env.bundle_by(&env.other, &page("new owner"), "2.0.0", None),
+                true,
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.tool.id, first.tool.id, "same origin, so its data stays");
+        assert!(
+            r.tool.approvals.is_empty(),
+            "approvals do not pass to a new publisher"
+        );
+        assert!(r
+            .warnings
+            .iter()
+            .any(|w| w.contains("replaced the publisher")));
+        assert_eq!(
+            r.provenance.publisher_key,
+            key_id(&env.other.verifying_key())
+        );
+        // From now on the new key is the pin, and the old publisher is the stranger.
+        let err = env
+            .try_install(&env.bundle(&page("v3"), "3.0.0", vec![], true), false)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "publisher_changed");
+    }
+
+    #[tokio::test]
+    async fn a_version_record_keeps_its_signer_whatever_the_app_pin_says() {
+        let env = Env::new().await;
+        let html = page("v1");
+        let first = env
+            .install(&env.bundle(&html, "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        env.try_install(&env.bundle_by(&env.other, &page("v2"), "2.0.0", None), true)
+            .await
+            .unwrap();
+        // Contrive a history where the app pin (now the other key) lets the old 1.0.0 bytes
+        // through: the record for those bytes still names the first key and must keep it.
+        sqlx::query("UPDATE bundle_provenance SET version = '0.9.0' WHERE version_id != $1")
+            .bind(&first.provenance.version_id)
+            .execute(&env.pool)
+            .await
+            .unwrap();
+        let err = env
+            .try_install(&env.bundle_by(&env.other, &html, "1.0.0", None), false)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "refused");
+        assert!(err.message.contains("already recorded"), "{}", err.message);
+        let key: String =
+            sqlx::query_scalar("SELECT publisher_key FROM bundle_provenance WHERE version_id = $1")
+                .bind(&first.provenance.version_id)
+                .fetch_one(&env.pool)
+                .await
+                .unwrap();
+        assert_eq!(key, key_id(&env.publisher.verifying_key()));
+    }
+
+    #[tokio::test]
+    async fn replace_publisher_cannot_bypass_the_other_checks() {
+        let env = Env::new().await;
+        env.install(&env.bundle(&page("v2"), "2.0.0", vec![], true))
+            .await
+            .unwrap();
+        let err = env
+            .try_install(
+                &env.bundle_by(&env.other, &page("old"), "1.0.0", None),
+                true,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, "refused");
+        assert!(err.message.contains("already installed"), "{}", err.message);
+    }
+
+    #[test]
+    fn install_errors_serialise_for_the_interface() {
+        let e = InstallError {
+            code: "publisher_changed",
+            message: "m".into(),
+            publisher_change: Some(Box::new(PublisherChange {
+                app_id: "a".into(),
+                tool_name: "t".into(),
+                installed_key: "k1".into(),
+                installed_publisher: None,
+                new_key: "k2".into(),
+                new_publisher: Some("P".into()),
+            })),
+        };
+        let v = serde_json::to_value(&e).unwrap();
+        assert_eq!(v["code"], "publisher_changed");
+        assert_eq!(v["publisherChange"]["installedKey"], "k1");
+        assert_eq!(v["publisherChange"]["newPublisher"], "P");
     }
 }

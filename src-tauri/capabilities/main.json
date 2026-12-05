@@ -9,6 +9,7 @@
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
     "dialog:allow-open",
+    "dialog:allow-ask",
     "allow-ingest-html",
     "allow-ingest-from-clipboard",
     "allow-ingest-from-path",

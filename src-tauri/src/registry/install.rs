@@ -322,10 +322,11 @@ impl RegistryClient {
         }
 
         // 5. The normal install path: scan, undeclared-capability check, app identity,
-        //    downgrade rule, storage, provenance. It grants nothing.
-        let install = install_bundle_inner(&self.pool, data_dir, &json, &self.anchors, now)
+        //    publisher pin, downgrade rule, storage, provenance. It grants nothing. A registry
+        //    never replaces a tool's publisher: only the user can, from a file they chose.
+        let install = install_bundle_inner(&self.pool, data_dir, &json, &self.anchors, now, false)
             .await
-            .map_err(ClientError::BundleRefused)?;
+            .map_err(|e| ClientError::BundleRefused(e.message))?;
 
         let mut notes = Vec::new();
         if cached.index.stale {
@@ -1178,6 +1179,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_registry_never_replaces_the_publisher_of_an_installed_tool() {
+        let w = World::new().await;
+        // The user opened 1.0.0 from a file signed by someone else.
+        let local = w.listed_by_stranger(plain("sigma", "1.0.0"));
+        crate::commands::bundle::install_bundle_inner(
+            &w.pool,
+            &w.dir,
+            &local.bundle,
+            &w.client.anchors,
+            NOW,
+            false,
+        )
+        .await
+        .unwrap();
+        // The registry offers a newer version from the anchored publisher.
+        w.publish(&[w.listed(tool("sigma", "1.1.0", "<p>newer</p>"))], 1, &[]);
+        w.add().await;
+        let e = w.install("sigma").await.unwrap_err();
+        assert_eq!(e.code(), "bundle_refused");
+        assert!(e.to_string().contains("same publisher"), "{e}");
+        assert_eq!(w.versions().await, 1);
+    }
+
+    #[tokio::test]
     async fn the_same_version_with_different_contents_already_installed_is_refused() {
         let w = World::new().await;
         // The user loaded 1.0.0 of this app from a file earlier, with other contents.
@@ -1189,6 +1214,7 @@ mod tests {
             &local_json,
             &w.client.anchors,
             NOW,
+            false,
         )
         .await
         .unwrap();

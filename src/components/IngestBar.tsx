@@ -4,6 +4,7 @@
 import { useState, useCallback } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Commands } from "@/lib/commands";
+import { installBundle } from "@/lib/installBundle";
 import type { IngestResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Clipboard, FolderOpen, Loader2 } from "lucide-react";
@@ -46,7 +47,7 @@ export function IngestBar({ onIngested, onError }: IngestBarProps) {
       if (!selected) { setBusy(false); return; }
       const path = Array.isArray(selected) ? selected[0] : selected;
       const result = path.endsWith(".sanctum")
-        ? await Commands.ingestBundleFromPath(path)
+        ? await installBundle(path)
         : await Commands.ingestFromPath(path);
       onIngested(result);
     } catch (e) {

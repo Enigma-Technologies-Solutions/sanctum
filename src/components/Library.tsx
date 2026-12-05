@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect, useCallback } from "react";
 import type { ToolWithVersion, IngestResult, BundleInstall, PolicyStatus } from "@/lib/types";
 import { Commands } from "@/lib/commands";
+import { installBundle } from "@/lib/installBundle";
 import { ToolCard } from "./ToolCard";
 import { WelcomePanel } from "./WelcomePanel";
 import { CreateAppCard } from "./CreateAppCard";
@@ -122,7 +123,7 @@ export function Library({ refreshKey = 0, onOpenCatalogue }: { refreshKey?: numb
       setRunError(null);
       htmlPaths.forEach((path) => {
         (path.endsWith(".sanctum")
-          ? Commands.ingestBundleFromPath(path)
+          ? installBundle(path)
           : Commands.ingestFromPath(path))
           .then(handleIngested)
           .catch((e) => setRunError(String(e)));

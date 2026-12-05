@@ -11,6 +11,7 @@ import type {
 } from "@/lib/types";
 import { formatBytes, formatDate, capabilityToPlain, SIGNATURE_MEANING } from "@/lib/types";
 import { Commands } from "@/lib/commands";
+import { installBundle } from "@/lib/installBundle";
 import { asAgentError, useAgentSetup } from "@/lib/agent";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -194,7 +195,7 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
     setUpdating(true); setUpdateError(null);
     try {
       const result = path.endsWith(".sanctum")
-        ? await Commands.ingestBundleFromPath(path)
+        ? await installBundle(path)
         : null;
       if (result) {
         if (result.tool.id !== tool.id) {

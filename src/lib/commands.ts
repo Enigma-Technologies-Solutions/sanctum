@@ -177,9 +177,13 @@ export const Commands = {
     return invoke("ingest_from_path", { path });
   },
 
-  /** Install a signed .sanctum bundle. Rust verifies it; the tool still starts with no approvals. */
-  ingestBundleFromPath(path: string): Promise<BundleInstall> {
-    return invoke("ingest_bundle_from_path", { path });
+  /**
+   * Install a signed .sanctum bundle. Rust verifies it; the tool still starts with no approvals.
+   * Rejects with a BundleInstallError. Pass `replacePublisher` only after the user has seen a
+   * `publisher_changed` refusal and chosen to replace the tool: use installBundle() instead.
+   */
+  ingestBundleFromPath(path: string, replacePublisher = false): Promise<BundleInstall> {
+    return invoke("ingest_bundle_from_path", { path, replacePublisher });
   },
 
   /** Publisher keys this build recognises (read-only). */
