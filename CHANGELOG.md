@@ -13,6 +13,8 @@ section behind.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Added
 
 - A `sanctum` command line with `scan` and `verify`. `scan` runs the app's capability scanner
@@ -336,7 +338,8 @@ Pi 400 (Alcor Link AK9567, contact slot):
 Contactless readers brown the card out during key generation and leave it mute
 until re-presented; a contact reader does not.
 
-[Unreleased]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.1.0...v0.2.0
