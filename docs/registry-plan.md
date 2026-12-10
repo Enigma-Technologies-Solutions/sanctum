@@ -157,7 +157,7 @@ Maintainer check: click-through on macOS, Windows, Linux from a browser, email a
 Built (unreleased, ships with 0.3.0): `registry/notices.rs`, the `check_registries` and
 `registry_notices` commands, a gate in `open_tool_window`, a banner in the app and a Registries
 section in Settings. The timer is a per-window preference, off by default, checking at most once a
-day. A "fast feed" needed no new file: `revocations.json` already has a 30-day lifetime and is
+day. A "fast feed" needed no new file: `revocations.json` already has a short lifetime (30 days then, 90 since 2026-12-05) and is
 renewed on its own schedule, and the check fetches it with the index.
 
 Tests: revoke after install, stale or tampered feed, offline refresh (all in `registry/install.rs`).

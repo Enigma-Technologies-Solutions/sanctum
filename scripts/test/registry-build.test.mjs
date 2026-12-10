@@ -8,11 +8,11 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildRegistry, diffDir, isBrandImage, writeRegistry } from '../lib/registry.mjs';
+import { buildRegistry, diffDir, isBrandImage, readProductionAnchors, writeRegistry } from '../lib/registry.mjs';
 import { installLink, renderHomeTools, renderSite, renderSitemap } from '../lib/site.mjs';
 import { withoutDownloadScript } from '../lib/download.mjs';
 import { verifyRegistryDir } from '../lib/verify-registry.mjs';
-import { NOW, ONE_PIXEL_PNG, REGISTRY_ID, cli, makeWorld, scratch } from './helpers.mjs';
+import { NOW, ONE_PIXEL_PNG, REGISTRY_ID, REPO, cli, makeWorld, scratch } from './helpers.mjs';
 
 const DAY = 86_400;
 
@@ -239,6 +239,62 @@ test('revocations expire sooner than the index', () => {
     const r = verify(w, { now: NOW + 20 * DAY });
     assert.match(r.problems.join('\n'), /revocations\.json: expired/);
     assert.ok(!/index\.json: expired/.test(r.problems.join('\n')));
+  } finally {
+    w.cleanup();
+  }
+});
+
+// ── Validity windows ──────────────────────────────────────────────────────────
+
+test("Enigma's registry issues revocations for 90 days and the index for 365", () => {
+  const cfg = JSON.parse(readFileSync(join(REPO, 'registry', 'registry.json'), 'utf8'));
+  assert.equal(cfg.revocations_days, 90);
+  assert.equal(cfg.index_days, 365);
+  // A renewal of the real registry, built in memory only (nothing is written).
+  const out = join(REPO, 'web', 'registry', 'v1');
+  const b = buildRegistry({
+    sourceDir: join(REPO, 'registry'),
+    bundlesDir: join(out, 'bundles'),
+    outDir: out,
+    anchors: readProductionAnchors(REPO),
+    now: NOW,
+    renew: true,
+  });
+  const doc = (name) => JSON.parse(b.files.get(name).toString('utf8'));
+  assert.equal(doc('revocations.json').issued_at, NOW);
+  assert.equal(doc('revocations.json').expires, NOW + 90 * DAY);
+  assert.equal(doc('index.json').expires, NOW + 365 * DAY);
+});
+
+test('a 90-day revocation list is fresh on day 89 and expired on day 91', () => {
+  const w = makeWorld();
+  try {
+    const cfgPath = join(w.source, 'registry.json');
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+    writeFileSync(cfgPath, JSON.stringify({ ...cfg, index_days: 365, revocations_days: 90 }));
+    build(w);
+    w.signAll();
+    assert.deepEqual(verify(w, { now: NOW + 89 * DAY }).problems, []);
+    assert.match(verify(w, { now: NOW + 91 * DAY }).problems.join('\n'), /revocations\.json: expired/);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test('the builder refuses a revocation window longer than the index window, or not in whole days', () => {
+  const w = makeWorld();
+  try {
+    const cfgPath = join(w.source, 'registry.json');
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+    for (const [over, msg] of [
+      [{ index_days: 60, revocations_days: 90 }, /revocations_days must not be longer than index_days/],
+      [{ revocations_days: 0 }, /revocations_days must be a whole number/],
+      [{ revocations_days: '90' }, /revocations_days must be a whole number/],
+      [{ index_days: 1.5 }, /index_days must be a whole number/],
+    ]) {
+      writeFileSync(cfgPath, JSON.stringify({ ...cfg, ...over }));
+      assert.throws(() => build(w), msg);
+    }
   } finally {
     w.cleanup();
   }

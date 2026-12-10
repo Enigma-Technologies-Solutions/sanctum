@@ -78,7 +78,7 @@ registry-src/
   "kind": "public",
   "site_url": "https://tools.example.com",
   "index_days": 365,
-  "revocations_days": 30
+  "revocations_days": 90
 }
 ```
 
@@ -175,7 +175,7 @@ From then on the tools appear in the Catalogue. Installing one runs the same che
 
 ## 10. Keep it fresh
 
-Two files expire. With the settings above, the catalogue lasts a year and the list of withdrawn versions lasts 30 days. Keep the list of withdrawn versions short on purpose: its expiry is what shows that nobody is replaying an old copy to hide a new withdrawal, so a long life would remove that protection. Renew both before they lapse. An expired file shows a warning in Sanctum and does not block browsing or installing, but a client can no longer rely on the list being current.
+Two files expire. With the settings above, the catalogue lasts a year and the list of withdrawn versions lasts 90 days. Keep the list of withdrawn versions shorter than the catalogue on purpose: its expiry is what shows that nobody is replaying an old copy to hide a new withdrawal, so a longer life weakens that protection. The builder refuses a `revocations_days` longer than `index_days`. If you can sign more often, a shorter list life is safer. Renew both before they lapse. An expired file shows a warning in Sanctum and does not block browsing or installing, but a client can no longer rely on the list being current.
 
 ```bash
 node scripts/build-registry.mjs --renew \

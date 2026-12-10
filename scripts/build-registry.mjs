@@ -15,6 +15,10 @@
 // --anchor KEYID=NAME (repeatable; replaces the compiled-in anchors, for tests),
 // --now UNIX.
 //
+// How long each file is valid comes from registry/registry.json: index_days (365) and
+// revocations_days (90). A rebuild keeps the old expiry unless the content changed or --renew
+// is given.
+//
 // This script never signs. If index.json or revocations.json changed, its old .sig is
 // removed and you sign the new file with scripts/sign-registry.sh. Then verify with
 // scripts/verify-registry.mjs.
@@ -101,8 +105,13 @@ function main() {
   if (homeNow !== home) writeFileSync(homePath, home);
 
   const state = (k) => (build.changed[k] ? 'CHANGED, needs signing' : 'unchanged');
-  console.log(`index.json        serial ${build.serial.index}: ${state('index')}`);
-  console.log(`revocations.json  serial ${build.serial.revocations}: ${state('revocations')}`);
+  const until = (name) => {
+    const d = JSON.parse(build.files.get(name).toString('utf8'));
+    const days = Math.round((d.expires - d.issued_at) / 86_400);
+    return `expires ${new Date(d.expires * 1000).toISOString().slice(0, 10)} (${days} days)`;
+  };
+  console.log(`index.json        serial ${build.serial.index}: ${state('index')}, ${until('index.json')}`);
+  console.log(`revocations.json  serial ${build.serial.revocations}: ${state('revocations')}, ${until('revocations.json')}`);
   console.log(`${build.index.apps.length} apps, ${build.files.size} registry files, ${site.size} pages.`);
   if (build.changed.index || build.changed.revocations) console.log('Next: scripts/sign-registry.sh');
   return 0;
