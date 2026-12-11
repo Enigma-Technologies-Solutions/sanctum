@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctum 0.4.0: updates stay with their publisher | Sanctum</title>
+<meta name="description" content="An update must now be signed by the key that signed the installed tool. Sanctum 0.4.0 also adds a command line that scans and verifies tools before anyone installs them.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://sanctum.enigma.sh/blog/sanctum-0-4-0/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sanctum">
+<meta property="og:title" content="Sanctum 0.4.0: updates stay with their publisher | Sanctum">
+<meta property="og:description" content="An update must now be signed by the key that signed the installed tool. Sanctum 0.4.0 also adds a command line that scans and verifies tools before anyone installs them.">
+<meta property="og:url" content="https://sanctum.enigma.sh/blog/sanctum-0-4-0/">
+<meta property="og:image" content="https://sanctum.enigma.sh/blog/sanctum-0-4-0/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sanctum 0.4.0: updates stay with their publisher | Sanctum">
+<meta name="twitter:description" content="An update must now be signed by the key that signed the installed tool. Sanctum 0.4.0 also adds a command line that scans and verifies tools before anyone installs them.">
+<meta name="twitter:image" content="https://sanctum.enigma.sh/blog/sanctum-0-4-0/cover.png">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32 48x48">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../styles.css">
+<script src="../../assets/download.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <div class="wrap nav__inner">
+    <a class="wordmark" href="../../" aria-label="Sanctum home">SANCTUM<span class="wordmark__sq" aria-hidden="true"></span></a>
+    <div class="nav__links">
+      <a href="../../#how">How it works</a>
+      <a href="../../#tools">Signed tools</a>
+      <a href="../../#security">Security</a>
+      <a href="../../#compare">Compare</a>
+      <a href="../../#pricing">Pricing</a>
+      <a href="../../#faq">FAQ</a>
+      <a href="../../blog/">Blog</a>
+      <a href="../../docs/">Docs</a>
+    </div>
+    <div class="nav__cta">
+      <a class="btn btn--ghost btn--sm nav__gh" href="https://github.com/Enigma-Technologies-Solutions/sanctum" rel="noopener">GitHub</a>
+      <a class="btn btn--volt btn--sm" href="../../download/" data-download>Download</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main" class="section apps">
+  <div class="wrap">
+    <article class="blog blog--post">
+    <p class="eyebrow"><a href="../">Blog</a></p>
+    <p class="blog__date">December 5, 2026</p>
+    <h1 class="h2 blog__h1">Sanctum 0.4.0: updates stay with their publisher</h1>
+    <figure class="blog__cover"><img src="./cover.png" width="1200" height="630" alt=""></figure>
+    <div class="manual blog__body">
+<p>Sanctum 0.4.0 changes how a signed tool is updated, adds a command line for the people who publish and distribute tools, and fixes building apps on Macs where Xcode has been renamed. The update rule is the reason for this release, so it comes first.</p>
+<h4>An update must come from the same publisher</h4>
+<p>A tool installed from a <code>.sanctum</code> file is signed, and Sanctum shows who signed it. Until now, Sanctum checked that an update was validly signed, but it did not check that the signature came from the same key as the version you already had. A file for the same tool with a higher version number, signed by anyone, replaced the installed tool. The new version then had access to everything the old one had stored.</p>
+<p>From 0.4.0 onwards, an update must be signed by the same key as the installed version. A file signed by another key is refused, and the installed tool stays exactly as it was.</p>
+<p>There are honest reasons for a publisher&#39;s key to change, so the refusal is not absolute when you opened the file yourself. In that case Sanctum shows a warning that names both publishers and prints both keys, with Keep current and Replace tool as the two choices. If you choose Replace tool, the new version keeps the tool&#39;s stored data and starts with no approvals, so every capability has to be approved again. A registry never replaces a tool&#39;s publisher. An update that arrives through a registry and is signed by another key is always refused.</p>
+<p>We found this on 27 November while reviewing the update path ourselves, and the <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/security-review-threat-model.md" rel="noopener noreferrer">threat model</a> records the finding and the fix. If you install tools from files that reach you by email or chat, we recommend updating.</p>
+<h4>A command line for publishers and administrators</h4>
+<p>The new <code>sanctum</code> command runs the checks the app runs, without opening the app. It reads files only. It never touches your library and never uses the network.</p>
+<ul><li><code>sanctum scan</code> lists what a tool appears to use, such as the camera, storage or the network hosts it contacts. With <code>--baseline</code>, it fails when a new release asks for something the previous release did not, so a publisher&#39;s CI build stops before users meet an unexpected approval screen.</li><li><code>sanctum verify</code> checks a <code>.sanctum</code> file the way Sanctum does before installing it. It confirms the signature, confirms the signer is a trusted publisher, and confirms the scan finds nothing the publisher left undeclared. An administrator can run it before handing a file out to colleagues.</li></ul>
+<p>The command is not part of the release downloads yet. It builds from a checkout with <code>cargo install</code>, and the <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/cli.md" rel="noopener noreferrer">command line guide</a> covers every option and exit status. The scanner now lives in its own crate, shared by the app and the command line, so both always reach the same answer.</p>
+<h4>Also in 0.4.0</h4>
+<p>Building apps with Codex could not run git, python3 or other developer tools when the selected Xcode had a different name, such as <code>Xcode-beta.app</code>. Sanctum&#39;s sandbox now also opens the developer folder that <code>xcode-select</code> or <code>DEVELOPER_DIR</code> names, after checking that it is a genuine developer folder and not a broad part of the disk. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/CHANGELOG.md" rel="noopener noreferrer">changelog</a> has the full list.</p>
+<p>Sanctum 0.4.0 is available from the <a href="https://sanctum.enigma.sh/download/" rel="noopener noreferrer">download page</a>, and installed copies will offer the update. Questions and reports are welcome at ultra@enigma.sh.</p>
+    </div>
+    <p class="blog__back"><a href="../">Back to the blog</a></p>
+    </article>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__bar">
+      <span class="ets" aria-hidden="true">ETS</span>
+      <span>© 2026 Enigma Technologies Solutions</span>
+      <span class="foot__bar-sp">AGPL-3.0-only</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
