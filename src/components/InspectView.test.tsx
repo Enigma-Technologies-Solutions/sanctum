@@ -13,7 +13,7 @@ import { InspectView } from "./InspectView";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn().mockResolvedValue(() => {}) }));
 vi.mock("@/lib/commands", () => ({
-  Commands: { getProvenance: vi.fn(), agentOpenCreateWindow: vi.fn(), agentSetup: vi.fn() },
+  Commands: { getProvenance: vi.fn(), agentOpenCreateWindow: vi.fn(), agentSetup: vi.fn(), toolDataSupported: vi.fn() },
 }));
 
 const C = vi.mocked(Commands);
@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.mocked(listen).mockResolvedValue(() => {});
   C.agentSetup.mockResolvedValue({ supported: true, enabled: true, installed: true, downloadMb: 0 });
   C.agentOpenCreateWindow.mockResolvedValue(undefined);
+  C.toolDataSupported.mockResolvedValue(true);
 });
 
 describe("changing a tool with Codex", () => {
@@ -85,5 +86,15 @@ describe("changing a tool with Codex", () => {
     await user.click(await screen.findByRole("button", { name: /Modify with Codex/ }));
     expect(await screen.findByText("Building apps is not available on this computer yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Modify with Codex/ })).toBeInTheDocument();
+  });
+});
+
+describe("a tool's saved data", () => {
+  it("has its own tab with export and import", async () => {
+    const user = userEvent.setup();
+    show(null);
+    await user.click(await screen.findByRole("tab", { name: "Data" }));
+    expect(await screen.findByRole("button", { name: /Export data/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Import data/ })).toBeInTheDocument();
   });
 });

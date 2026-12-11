@@ -15,6 +15,8 @@
 //! - `{"id":2,"op":"windows"}` answers the labels of the open windows.
 //! - `{"id":3,"op":"browser"}` answers the addresses Sanctum would have opened in the browser.
 //!   While the socket is on, sign-in records the address instead of opening it.
+//! - While the socket is on, exporting a tool's data skips the save dialog and writes the file
+//!   into the socket's folder (`save_path`).
 //!
 //! The socket file is created with the user's default permissions in a folder the test chooses.
 
@@ -48,6 +50,16 @@ pub fn open_browser(url: &str) -> Result<(), String> {
         return Ok(());
     }
     webbrowser::open(url).map_err(|e| e.to_string())
+}
+
+/// Under the suite, where a save dialog would have put `name`: the socket's folder, which the
+/// test chose. `None` otherwise, and always in a release build, so the dialog is shown.
+pub fn save_path(_name: &str) -> Option<std::path::PathBuf> {
+    #[cfg(debug_assertions)]
+    if let Some(sock) = std::env::var_os("SANCTUM_E2E_SOCKET") {
+        return std::path::Path::new(&sock).parent().map(|dir| dir.join(_name));
+    }
+    None
 }
 
 /// Starts the socket if the suite asked for it.

@@ -13,6 +13,19 @@ section behind.
 
 ## [Unreleased]
 
+### Added
+
+- Delete now asks whether to keep what the tool saved. A signed app deleted with its data kept
+  and added again from the same publisher key, from a file or a registry, gets its data back;
+  signed by another key, it starts empty. Its approvals are not kept. Delete with its data
+  erases the tool's `localStorage`, IndexedDB and caches first. (#6)
+- Inspect has a Data tab to export a tool's `localStorage` to a file and import it again, after
+  a preview. A signed app's data goes only into the same app, and a file can change only the
+  tool's storage, never its approvals. IndexedDB is not exported; the export says when a tool
+  has some. See `docs/tool-data.md`. (#6)
+- These are on macOS and Linux only. On Windows, Delete works as before and the Data tab is not
+  shown, until the tool address question (F5 in the threat model) is settled.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

@@ -90,7 +90,9 @@ wry rewrites `sanctum-tool://tool-X/` to `http://sanctum-tool.tool-X/` on Window
 own page while allowing the main interface (`tauri.localhost`) and the isolation page. The same
 address is not a loopback host, so a tool is probably not a secure context there either.
 Proposed fix: match the exact host, then run a tool on a real Windows machine. Until then,
-Windows is untested, as the 0.2.0 review already says.
+Windows is untested, as the 0.2.0 review already says. Because of F5, keeping a tool's data on
+delete, export and import (issue #6, [tool-data.md](tool-data.md)) are off on Windows
+(`tool_data::SUPPORTED`): handing kept data back to an id would make a shared origin matter more.
 
 **F6. Session lock during card I/O (low, fixed).** One tool's exchange, up to 32 rounds of
 response chaining, held the lock every other tool's broker call needs. Denial of service only.

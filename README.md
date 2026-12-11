@@ -182,6 +182,14 @@ stay where they are. Delete agent data, in Settings, signs out and removes them.
 
 ---
 
+## A tool's saved data
+
+On macOS and Linux, Delete asks whether to keep what the tool saved. A signed app deleted with
+its data kept, and added again from the same publisher key, finds its data again. Inspect has a
+Data tab to export a tool's `localStorage` to a file and import it into the same tool or a new
+copy; a signed app's data goes only into the same app. Not on Windows yet. Details and limits:
+[docs/tool-data.md](docs/tool-data.md).
+
 ## Storage layout
 
 ```
@@ -311,10 +319,12 @@ src-tauri/src/
 ├── device_broker.rs    hardware consent / elevation stub (v1)
 ├── smartcard.rs        PC/SC broker: AID allow-list, APDU policy, sessions
 ├── policy.rs           org policy file stub (v2)
+├── tool_data.rs        tool data file format, checks, hidden-window bridge (docs/tool-data.md)
 ├── registry.rs         server-side provenance client stub (v3)
 └── commands/
     ├── ingest.rs       ingest_html, ingest_from_clipboard, ingest_from_path
     ├── library.rs      list_tools, get_tool, update_metadata, delete_tool
+    ├── tool_data.rs    export_tool_data, preview_tool_data_import, import_tool_data
     ├── versioning.rs   create_version, rollback_version, compute_checksum
     ├── scan.rs         scan_capabilities, capabilities_for_manifest
     ├── approvals.rs    update_approvals

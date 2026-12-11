@@ -13,6 +13,9 @@ import { formatBytes, formatDate, capabilityToPlain, SIGNATURE_MEANING } from "@
 import { Commands } from "@/lib/commands";
 import { installBundle } from "@/lib/installBundle";
 import { asAgentError, useAgentSetup } from "@/lib/agent";
+import { useToolDataSupported } from "@/lib/toolData";
+import { DeleteToolConfirm } from "./DeleteToolConfirm";
+import { ToolDataPanel } from "./ToolDataPanel";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -122,7 +125,7 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
   const [updating, setUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const dataSupported = useToolDataSupported();
 
   // Publisher version per installed version, for versions that came from a signed bundle.
   const [publisherVersions, setPublisherVersions] = useState<Record<string, string>>({});
@@ -209,14 +212,10 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
     finally { setUpdating(false); }
   }, [tool.id, onRefresh]);
 
-  const handleDelete = useCallback(async () => {
-    setDeleting(true);
-    try {
-      await Commands.deleteTool(tool.id);
-      onDelete?.(tool.id);
-      onBack();
-    } catch (e) { console.error(e); setDeleting(false); }
-  }, [tool.id, onDelete, onBack]);
+  const handleDeleted = useCallback((id: string) => {
+    onDelete?.(id);
+    onBack();
+  }, [onDelete, onBack]);
 
   const saveField = useCallback(
     async (field: "name" | "description" | "tags") => {
@@ -370,24 +369,16 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
         </div>
       )}
 
-      {/* ── Delete confirmation ───────────────────────────────────────── */}
+      {/* ── Delete confirmation: keep the tool's data or erase it too ── */}
       {confirmDelete && (
-        <div style={{
-          padding: "10px 20px",
-          background: "rgba(210,64,46,.06)", borderBottom: "1px solid rgba(210,64,46,.15)",
-          display: "flex", alignItems: "center", gap: "12px",
-        }}>
-          <p style={{ fontFamily: "Inter, system-ui, sans-serif", fontSize: "13px", color: "var(--danger-ink)", margin: 0, flex: 1 }}>
-            Delete <strong>{tool.name}</strong> and all versions? Cannot be undone.
-          </p>
-          <Button size="sm" variant="destructive" className="gap-1.5" disabled={deleting} onClick={handleDelete}>
-            {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-            Delete
-          </Button>
-          <Button size="sm" variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(false)}>
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        <DeleteToolConfirm
+          layout="bar"
+          toolId={tool.id}
+          toolName={tool.name}
+          signed={provenance != null}
+          onDeleted={handleDeleted}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
 
       {/* ── Quarantine banner ─────────────────────────────────────────── */}
@@ -415,6 +406,7 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
             <TabsTrigger value="permissions">Permissions</TabsTrigger>
             <TabsTrigger value="details">Details</TabsTrigger>
             <TabsTrigger value="versions">Versions ({all_versions.length})</TabsTrigger>
+            {dataSupported && <TabsTrigger value="data">Data</TabsTrigger>}
           </TabsList>
 
           {/* ── PERMISSIONS ──────────────────────────────────────────── */}
@@ -681,6 +673,20 @@ export function InspectView({ item, onBack, onRun, onRefresh, onDelete }: Inspec
               </div>
             </ScrollArea>
           </TabsContent>
+
+          {/* ── DATA (issue #6) ─────────────────────────────────────── */}
+          {dataSupported && (
+            <TabsContent value="data" className="flex-1 overflow-auto">
+              <ScrollArea className="h-full pr-2">
+                <div className="space-y-5 pb-6">
+                  <div>
+                    <SectionLabel>Saved data</SectionLabel>
+                    <ToolDataPanel toolId={tool.id} toolName={tool.name} />
+                  </div>
+                </div>
+              </ScrollArea>
+            </TabsContent>
+          )}
 
           {/* ── VERSIONS ─────────────────────────────────────────────── */}
           <TabsContent value="versions" className="flex-1 overflow-auto">

@@ -102,6 +102,35 @@ export interface ProvenanceRecord {
   installedAt: number;
 }
 
+/** A tool's saved data written to a file (issue #6). `saved` is false if the save dialog was closed. */
+export interface ToolDataExport {
+  saved: boolean;
+  path: string | null;
+  /** localStorage items in the file. */
+  entries: number;
+  /** IndexedDB databases the tool has, which the file does not hold. null: unknown. */
+  indexedDb: number | null;
+}
+
+/** A file of tool data checked against a tool, before anything is written. */
+export interface ToolDataImportPreview {
+  /** The tool name the file gives. Untrusted text, for display. */
+  name: string;
+  appId: string | null;
+  exportedAt: string;
+  entries: number;
+  /** Both are signed and carry the same app id. */
+  sameApp: boolean;
+  /** The file came from the version the tool runs now. */
+  sameVersion: boolean;
+  /** Pass back to the import, which refuses a file that changed since. */
+  fileSha256: string;
+}
+
+export interface ToolDataImport {
+  entries: number;
+}
+
 export interface BundleInstall extends IngestResult {
   provenance: ProvenanceRecord;
   warnings: string[];

@@ -17,7 +17,7 @@ use serde::Serialize;
 use sqlx::Row;
 use tauri::command;
 
-use crate::commands::ingest::{ingest_html_inner, load_tool_record};
+use crate::commands::ingest::{ingest_html_with_id, load_tool_record};
 use crate::commands::scan::scan_html;
 use crate::commands::versioning::create_version_inner;
 use crate::db::DbState;
@@ -153,6 +153,48 @@ async fn provenance_versions(
             ))
         })
         .collect()
+}
+
+/// The tool id kept for `app_id` when it was deleted with its data kept, if `signer_key` is
+/// the key that signed it then. Taking it removes the record: the id is about to be in use.
+async fn take_kept_tool(
+    pool: &sqlx::SqlitePool,
+    app_id: &str,
+    signer_key: &str,
+    warnings: &mut Vec<String>,
+) -> Result<Option<String>, String> {
+    let row = sqlx::query("SELECT tool_id, publisher_key FROM kept_tool_data WHERE app_id = $1")
+        .bind(app_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(row) = row else { return Ok(None) };
+    let tool_id: String = row.try_get("tool_id").map_err(|e| e.to_string())?;
+    let key: String = row.try_get("publisher_key").map_err(|e| e.to_string())?;
+    if key != signer_key {
+        warnings.push(
+            "This app was deleted earlier with its data kept, but this copy is signed by a different key. It starts with no data."
+                .into(),
+        );
+        return Ok(None);
+    }
+    // A row with this id should not exist. If one does, the id is not free to reuse.
+    let taken = sqlx::query("SELECT 1 FROM tools WHERE id = $1")
+        .bind(&tool_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?
+        .is_some();
+    sqlx::query("DELETE FROM kept_tool_data WHERE app_id = $1")
+        .bind(app_id)
+        .execute(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    if taken {
+        return Ok(None);
+    }
+    warnings.push("The data this app saved before it was deleted is back.".into());
+    Ok(Some(tool_id))
 }
 
 /// Verify a bundle and install it. `anchors` and `now` are parameters so tests can supply
@@ -323,9 +365,13 @@ pub async fn install_bundle_inner(
             (tid, ver, false)
         }
         None => {
+            // An app deleted with its data kept comes back under its old id, so its origin
+            // and the data the WebView holds for it are the same as before. Only for the same
+            // publisher key: an app id alone is a name anyone can put in a statement.
+            let kept = take_kept_tool(pool, &st.app_id, &v.signer_key, &mut warnings).await?;
             // Display name comes from the file itself, as for a loose file: a publisher
             // that nobody vouches for does not get to choose what the library calls it.
-            let r = ingest_html_inner(pool, data_dir, html, None).await?;
+            let r = ingest_html_with_id(pool, data_dir, html, None, kept.as_deref()).await?;
             (r.tool.id, r.version, true)
         }
     };
@@ -478,6 +524,7 @@ pub async fn get_provenance(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::ingest::ingest_html_inner;
     use crate::models::{CapabilityFeature, NetCapability, SmartcardCapability};
     use ed25519_dalek::SigningKey;
     use rand_core::OsRng;
@@ -959,6 +1006,112 @@ mod tests {
     }
 
     // ── The publisher pin ────────────────────────────────────────────────────
+
+    // ── Kept data (issue #6) ──────────────────────────────────────────────────
+
+    async fn kept_rows(pool: &sqlx::SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM kept_tool_data")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    async fn delete(env: &Env, tool_id: &str, keep: bool) {
+        crate::commands::library::delete_tool_inner(&env.pool, &env.dir, tool_id, keep)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_app_deleted_with_its_data_kept_comes_back_under_its_old_id() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        env.approve_storage(&first.tool.id).await;
+        delete(&env, &first.tool.id, true).await;
+        assert_eq!(kept_rows(&env.pool).await, 1);
+
+        // A later version from the same key: same id, so same origin, so same data.
+        let again = env
+            .install(&env.bundle(&page("v2"), "2.0.0", vec![], true))
+            .await
+            .unwrap();
+        assert!(again.is_new_tool);
+        assert_eq!(again.tool.id, first.tool.id);
+        assert!(
+            again.warnings.iter().any(|w| w.contains("is back")),
+            "{:?}",
+            again.warnings
+        );
+        // Approvals are not kept: only the data is.
+        assert!(again.tool.approvals.is_empty());
+        // The record is used up.
+        assert_eq!(kept_rows(&env.pool).await, 0);
+    }
+
+    #[tokio::test]
+    async fn kept_data_does_not_go_to_another_key() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        delete(&env, &first.tool.id, true).await;
+
+        // Anyone can sign a statement naming this app id. Another key gets a fresh id.
+        let other = env
+            .install(&env.bundle_by(&env.other, &page("evil"), "1.0.0", None))
+            .await
+            .unwrap();
+        assert_ne!(other.tool.id, first.tool.id);
+        assert!(
+            other.warnings.iter().any(|w| w.contains("different key")),
+            "{:?}",
+            other.warnings
+        );
+    }
+
+    #[tokio::test]
+    async fn deleting_with_the_data_leaves_no_record() {
+        let env = Env::new().await;
+        let first = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        delete(&env, &first.tool.id, true).await;
+        // Installed again, then deleted with its data: the record goes too.
+        let again = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        assert_eq!(again.tool.id, first.tool.id);
+        delete(&env, &again.tool.id, false).await;
+        assert_eq!(kept_rows(&env.pool).await, 0);
+        let fresh = env
+            .install(&env.bundle(&page("v1"), "1.0.0", vec![], true))
+            .await
+            .unwrap();
+        assert_ne!(fresh.tool.id, first.tool.id);
+        assert!(fresh.warnings.iter().all(|w| !w.contains("is back")));
+    }
+
+    #[tokio::test]
+    async fn a_tool_from_a_file_has_nothing_to_keep_its_id_by() {
+        let env = Env::new().await;
+        let loose = ingest_html_inner(&env.pool, &env.dir, &page("loose"), None)
+            .await
+            .unwrap();
+        delete(&env, &loose.tool.id, true).await;
+        assert_eq!(kept_rows(&env.pool).await, 0);
+        let none: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tools")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+        assert_eq!(none, 0);
+        assert!(!env.dir.join("tools").join(&loose.tool.id).exists());
+    }
 
     #[tokio::test]
     async fn an_update_signed_by_another_key_is_refused_and_nothing_changes() {

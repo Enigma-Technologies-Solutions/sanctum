@@ -369,6 +369,33 @@ pub fn open_draft_window(
     Ok(())
 }
 
+/// Opens the hidden window that exports, imports or erases a tool's saved data
+/// (crate::tool_data). It has the tool's label, so it has the tool's origin and storage, but it
+/// loads only Sanctum's page: while a job runs, the protocol handler serves nothing else for
+/// this label. No IPC, navigation confined to the origin, no popups, no downloads.
+pub fn open_data_window(app: &tauri::AppHandle, label: &str, nonce: &str) -> Result<(), String> {
+    let url = url::Url::parse(&format!(
+        "sanctum-tool://{label}/{}{}page?n={nonce}",
+        crate::BRIDGE_PREFIX,
+        crate::tool_data::OP_PREFIX
+    ))
+    .map_err(|e| format!("Bad URL: {e}"))?;
+    let nav_host = label.to_string();
+    WebviewWindowBuilder::new(app, label, WebviewUrl::CustomProtocol(url))
+        .title("Sanctum")
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .initialization_script(BLOCK_TAURI_IPC)
+        .on_navigation(move |url| is_allowed_tool_navigation(url, &nav_host))
+        .on_new_window(deny_new_window)
+        .on_download(|_, _| false)
+        .inner_size(320.0, 240.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| format!("Could not reach the tool's storage: {e}"))
+}
+
 #[command]
 pub async fn open_tool_window(
     app: tauri::AppHandle,
@@ -378,6 +405,16 @@ pub async fn open_tool_window(
     registries: tauri::State<'_, crate::registry::commands::RegistryState>,
     tool_id: String,
 ) -> Result<(), String> {
+    // 0. Not while Sanctum's own page is on this origin, exporting, importing or erasing.
+    if app
+        .state::<crate::tool_data::ToolDataState>()
+        .is_active(&tool_id)
+    {
+        return Err(
+            "Sanctum is working on this tool's data. Try again when it has finished.".into(),
+        );
+    }
+
     // 1. Load current version + user approvals
     let tool_row = sqlx::query("SELECT name, current_ver, approvals FROM tools WHERE id = $1")
         .bind(&tool_id)

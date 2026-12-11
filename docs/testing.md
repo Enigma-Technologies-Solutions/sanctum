@@ -8,7 +8,7 @@ short manual pass covers what cannot be automated.
 |---|---|---|---|
 | Unit, Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | CI (Linux) | Parsing, policy, the sandbox profile text, the protocol with a scripted fake |
 | Unit, interface | `pnpm test` | CI (Linux) | Components and copy, with Sanctum's commands mocked |
-| End to end | `pnpm test:e2e:build && pnpm test:e2e` | CI (macOS), or locally | The real app, its Rust side and its sandbox, driven through its windows, with a fake Codex |
+| End to end | `pnpm test:e2e:build && pnpm test:e2e` | CI (macOS), or locally | The real app, its Rust side and its sandbox, driven through its windows, with a fake Codex; and a tool's saved data: keep, re-add, export, import and the refusals between tools (`e2e/tool-data.test.mjs`) |
 | Live | `scripts/test-live.sh` | By hand, macOS | The pinned Codex, signed in, under the sandbox |
 
 ## End to end
