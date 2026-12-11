@@ -106,5 +106,19 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
         sqlx::query(stmt).execute(pool).await?;
     }
 
+    // Signed apps deleted with their data kept (src/tool_data.rs). The tool id is the origin,
+    // and the origin is where the WebView keeps the data, so adding the same app again from
+    // the same publisher key reuses this id and the data is there. One row per app id.
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS kept_tool_data (
+            app_id        TEXT    PRIMARY KEY,
+            tool_id       TEXT    NOT NULL,
+            publisher_key TEXT    NOT NULL,
+            kept_at       INTEGER NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await?;
+
     Ok(())
 }

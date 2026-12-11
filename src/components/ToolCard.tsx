@@ -10,9 +10,10 @@ import { PermissionBadge } from "./PermissionBadge";
 import { PublisherBadge } from "./PublisherBadge";
 import { OriginBadge } from "./OriginBadge";
 import { CardMenu } from "./CardMenu";
+import { DeleteToolConfirm } from "./DeleteToolConfirm";
 import { Button } from "@/components/ui/button";
 import {
-  Play, Eye, AlertTriangle, Trash2,
+  Play, Eye, AlertTriangle,
   Clipboard, FolderOpen, Loader2, Wifi, WifiOff,
 } from "lucide-react";
 
@@ -48,19 +49,6 @@ export function ToolCard({ item, onRun, onInspect, onDeleted, onUpdated }: ToolC
 
   // ── Delete ───────────────────────────────────────────────────────────────
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const handleDelete = useCallback(async () => {
-    setDeleting(true);
-    try {
-      await Commands.deleteTool(tool.id);
-      onDeleted(tool.id);
-    } catch (e) {
-      console.error("delete failed:", e);
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
-  }, [tool.id, onDeleted]);
 
   // ── Update ───────────────────────────────────────────────────────────────
   const [showUpdate, setShowUpdate] = useState(false);
@@ -249,27 +237,15 @@ export function ToolCard({ item, onRun, onInspect, onDeleted, onUpdated }: ToolC
         </div>
       )}
 
-      {/* Delete confirm */}
+      {/* Delete confirm: keep the tool's data or erase it too */}
       {confirmDelete && (
-        <div role="alertdialog" aria-label={`Delete ${tool.name}`} style={{
-          margin: "0 18px 14px",
-          background: "rgba(210,64,46,.06)", border: "1px solid rgba(210,64,46,.2)",
-          borderRadius: 8, padding: "10px 12px",
-          display: "flex", flexDirection: "column", gap: 8,
-        }}>
-          <p style={{ fontFamily: "Inter, system-ui, sans-serif", fontSize: 12, color: "var(--danger-ink)", margin: 0 }}>
-            Delete <strong>{tool.name}</strong> and all versions? Cannot be undone.
-          </p>
-          <div style={{ display: "flex", gap: 6 }}>
-            <Button size="sm" variant="destructive" className="gap-1.5" disabled={deleting} onClick={handleDelete}>
-              {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
-              Delete
-            </Button>
-            <Button size="sm" variant="ghost" autoFocus disabled={deleting} onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <DeleteToolConfirm
+          toolId={tool.id}
+          toolName={tool.name}
+          signed={provenance != null}
+          onDeleted={onDeleted}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
 
       {/* Actions: Run + Inspect as one joined pair, overflow menu for Update and Delete */}

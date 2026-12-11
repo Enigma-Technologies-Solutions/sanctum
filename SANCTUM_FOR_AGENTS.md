@@ -26,7 +26,7 @@ The UUID is assigned at ingest and doesn't change for that tool. On Windows the 
 | `sessionStorage` | Scoped to this origin. Cleared when the window closes. |
 | `document.cookie` | Scoped to this origin. |
 | Other tools | Different UUID, different origin, so no shared storage. |
-| Delete and re-add | New UUID, new origin. Everything the old copy stored is unreachable. |
+| Delete and re-add | New UUID, new origin, so the old copy's storage is unreachable. Two exceptions on macOS and Linux: a signed app deleted with "keep data" and added again from the same publisher key gets its old UUID and its data back, and the user can export `localStorage` to a file and import it into the new copy ([docs/tool-data.md](docs/tool-data.md)). Neither covers IndexedDB values. |
 
 ```js
 const myOrigin = window.location.origin;   // "sanctum-tool://tool-{uuid}"

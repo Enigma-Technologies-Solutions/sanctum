@@ -35,6 +35,18 @@ pub async fn ingest_html_inner(
     html: &str,
     source_filename: Option<&str>,
 ) -> Result<IngestResult, String> {
+    ingest_html_with_id(pool, data_dir, html, source_filename, None).await
+}
+
+/// As [`ingest_html_inner`], but a new tool takes `reuse_id` instead of a fresh UUID. Only for
+/// a signed app coming back after it was deleted with its data kept (see `kept_tool_data`).
+pub async fn ingest_html_with_id(
+    pool: &sqlx::SqlitePool,
+    data_dir: &std::path::Path,
+    html: &str,
+    source_filename: Option<&str>,
+    reuse_id: Option<&str>,
+) -> Result<IngestResult, String> {
     if html.trim().is_empty() {
         return Err("HTML content is empty".into());
     }
@@ -64,7 +76,9 @@ pub async fn ingest_html_inner(
         // Is there already a tool with this name? If so, add a version.
         // (Heuristic: same name = same tool being updated by the user.)
         // In v0 we always create a new tool unless the sha matches exactly.
-        let new_id = Uuid::new_v4().to_string();
+        let new_id = reuse_id
+            .map(str::to_string)
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
         let now = chrono::Utc::now().timestamp_millis();
 
         // A real <title> wins. The file name is only a fallback, because "index.html"

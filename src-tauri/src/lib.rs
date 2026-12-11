@@ -17,6 +17,7 @@ pub mod policy;
 pub mod registry;
 pub mod signing;
 pub mod smartcard;
+pub mod tool_data;
 pub mod trust;
 
 // ── Managed state ─────────────────────────────────────────────────────────────
@@ -63,17 +64,6 @@ fn serve_tool_file(
         _ => return error_response(403, "Forbidden: invalid tool label"),
     };
 
-    // Look up the launch-time grant for this tool
-    let state = app.state::<ActiveToolPaths>();
-    let active = {
-        let map = state.0.lock().unwrap();
-        match map.get(tool_id) {
-            Some(entry) => entry.clone(),
-            None => return error_response(404, "Tool not loaded"),
-        }
-    };
-    let (version_dir, csp) = (active.dir.clone(), active.csp.clone());
-
     // Parse the request path from the URI (scheme://host/path)
     let path_str = if let Some(after_scheme) = uri.split("://").nth(1) {
         // after_scheme = "tool-{id}/path/to/file"
@@ -98,6 +88,26 @@ fn serve_tool_file(
     } else {
         path_str
     };
+
+    // While Sanctum exports, imports or erases this tool's data, its hidden window on the
+    // tool's origin gets Sanctum's own page and nothing else (src/tool_data.rs).
+    if let Some(response) = app
+        .state::<tool_data::ToolDataState>()
+        .respond(tool_id, relative, uri)
+    {
+        return response;
+    }
+
+    // Look up the launch-time grant for this tool
+    let state = app.state::<ActiveToolPaths>();
+    let active = {
+        let map = state.0.lock().unwrap();
+        match map.get(tool_id) {
+            Some(entry) => entry.clone(),
+            None => return error_response(404, "Tool not loaded"),
+        }
+    };
+    let (version_dir, csp) = (active.dir.clone(), active.csp.clone());
 
     // Device-broker endpoints live under a reserved prefix on the tool's own
     // origin. Routing them here — before any filesystem lookup — means a tool
@@ -219,6 +229,7 @@ pub fn run() {
         .manage(ActiveToolPaths(Mutex::new(HashMap::new())))
         .manage(smartcard::SmartcardState::new())
         .manage(deeplink::PendingLink::default())
+        .manage(tool_data::ToolDataState::default())
         // Register sanctum-tool:// custom protocol.
         //
         // Storage isolation: each tool is served from a distinct host
@@ -289,6 +300,10 @@ pub fn run() {
             commands::runner::open_tool_window,
             commands::approvals::update_approvals,
             commands::library::delete_tool,
+            commands::tool_data::tool_data_supported,
+            commands::tool_data::export_tool_data,
+            commands::tool_data::preview_tool_data_import,
+            commands::tool_data::import_tool_data,
             commands::ingest::update_tool_from_clipboard,
             commands::ingest::update_tool_from_path,
             commands::updater::check_for_update,

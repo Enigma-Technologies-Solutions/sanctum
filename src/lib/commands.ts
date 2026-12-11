@@ -16,6 +16,9 @@ import type {
   BundleInstall,
   IngestResult,
   MetadataUpdate,
+  ToolDataExport,
+  ToolDataImport,
+  ToolDataImportPreview,
   ToolManifest,
   ToolWithVersion,
   UpdateInfo,
@@ -266,9 +269,33 @@ export const Commands = {
     return invoke("get_provenance", { versionId });
   },
 
-  /** Permanently delete a tool and all its versions. Irreversible. */
-  deleteTool(toolId: string): Promise<void> {
-    return invoke("delete_tool", { toolId });
+  /**
+   * Permanently delete a tool and all its versions. Irreversible. With `deleteData`, what the
+   * tool saved is erased first; without it the data stays, and a signed app added again from
+   * the same publisher key finds it. On Windows `deleteData` is ignored (see toolDataSupported).
+   */
+  deleteTool(toolId: string, deleteData = false): Promise<void> {
+    return invoke("delete_tool", { toolId, deleteData });
+  },
+
+  /** False on Windows, where keeping, exporting and importing tool data is not offered yet. */
+  toolDataSupported(): Promise<boolean> {
+    return invoke("tool_data_supported");
+  },
+
+  /** Write the tool's localStorage to a file the person picks. The tool's window must be closed. */
+  exportToolData(toolId: string): Promise<ToolDataExport> {
+    return invoke("export_tool_data", { toolId });
+  },
+
+  /** Check a file of tool data against this tool. Writes nothing. */
+  previewToolDataImport(toolId: string, path: string): Promise<ToolDataImportPreview> {
+    return invoke("preview_tool_data_import", { toolId, path });
+  },
+
+  /** Replace the tool's localStorage with the previewed file. Approvals and versions stay. */
+  importToolData(toolId: string, path: string, fileSha256: string): Promise<ToolDataImport> {
+    return invoke("import_tool_data", { toolId, path, fileSha256 });
   },
 
   /** Add a new version to an existing tool from the OS clipboard. */
