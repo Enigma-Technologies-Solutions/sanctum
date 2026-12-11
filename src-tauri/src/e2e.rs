@@ -57,7 +57,9 @@ pub fn open_browser(url: &str) -> Result<(), String> {
 pub fn save_path(_name: &str) -> Option<std::path::PathBuf> {
     #[cfg(debug_assertions)]
     if let Some(sock) = std::env::var_os("SANCTUM_E2E_SOCKET") {
-        return std::path::Path::new(&sock).parent().map(|dir| dir.join(_name));
+        return std::path::Path::new(&sock)
+            .parent()
+            .map(|dir| dir.join(_name));
     }
     None
 }
