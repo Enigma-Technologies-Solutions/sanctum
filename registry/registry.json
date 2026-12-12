@@ -4,5 +4,5 @@
   "kind": "public",
   "site_url": "https://sanctum.enigma.sh",
   "index_days": 365,
-  "revocations_days": 30
+  "revocations_days": 90
 }

@@ -169,6 +169,9 @@ function withFreshness(make, prev, { now, days, renew }) {
 export function buildRegistry({ sourceDir, bundlesDir, outDir, anchors, now, renew = false }) {
   const cfg = readJson(join(sourceDir, 'registry.json'));
   for (const k of ['id', 'name', 'kind', 'index_days', 'revocations_days']) need(k in cfg, `registry.json: missing ${k}`);
+  for (const k of ['index_days', 'revocations_days']) need(Number.isInteger(cfg[k]) && cfg[k] > 0, `registry.json: ${k} must be a whole number of days above 0`);
+  // The revocation list is what exposes a replayed old index, so it must not outlive it.
+  need(cfg.revocations_days <= cfg.index_days, 'registry.json: revocations_days must not be longer than index_days');
 
   const found = findBundles(bundlesDir);
   const files = new Map(); // relative path in the registry -> Buffer

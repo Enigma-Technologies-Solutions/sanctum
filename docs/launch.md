@@ -14,8 +14,8 @@ next kinds of work. The registry design is in [registry-plan.md](registry-plan.m
 
 | Due | What | How |
 |---|---|---|
-| **2026-12-05** (renewed on 2026-11-10; renew again by 2026-12-05) | `revocations.json` expires 30 days after it is issued (2026-12-10), so it needs renewing before then. The weekly CI job only fails after a lapse and runs Mondays 06:17 UTC, so do not wait for it. | `scripts/sign-registry.sh --renew` (interactive, in a real terminal, YubiKey, the maintainer runs it), then PR and merge. Pages deploys on merge. |
-| **2027-11-05** (renewed on 2026-11-10) | `index.json` expires 365 days after it is issued (2027-11-10). | Same command, which renews both. |
+| **2026-12-30** (renewed on 2026-12-05; renew by 2027-01-04) | The current `revocations.json` was issued for 30 days and expires 2027-01-04. From the next renewal it is issued for 90 days (`revocations_days` in `registry/registry.json`), so after renewing on day D the next renewal is due 5 days before D + 90. The weekly CI job only fails after a lapse and runs Mondays 06:17 UTC, so do not wait for it. | `scripts/sign-registry.sh --renew` (interactive, in a real terminal, YubiKey, the maintainer runs it), then PR and merge. Pages deploys on merge. Then set this row's date to the new expiry minus 5 days. |
+| **2027-11-30** (renewed on 2026-12-05) | `index.json` expires 365 days after it is issued (2027-12-05). | Same command, which renews both. |
 | Each Tauri or updater plugin update | Recheck `cargo audit`. Six advisories are accepted with reasons in `docs/security-review-0.2.0.md`. | `cd src-tauri && cargo audit`; `pnpm audit --prod`. |
 
 ## What shipped
