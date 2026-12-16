@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctum 0.5.0: a tool&#39;s data is yours to keep | Sanctum</title>
+<meta name="description" content="Deleting a tool no longer has to delete what it saved, and Inspect can now export a tool&#39;s data to a file and import it again.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://sanctum.enigma.sh/blog/sanctum-0-5-0/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sanctum">
+<meta property="og:title" content="Sanctum 0.5.0: a tool&#39;s data is yours to keep | Sanctum">
+<meta property="og:description" content="Deleting a tool no longer has to delete what it saved, and Inspect can now export a tool&#39;s data to a file and import it again.">
+<meta property="og:url" content="https://sanctum.enigma.sh/blog/sanctum-0-5-0/">
+<meta property="og:image" content="https://sanctum.enigma.sh/blog/sanctum-0-5-0/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sanctum 0.5.0: a tool&#39;s data is yours to keep | Sanctum">
+<meta name="twitter:description" content="Deleting a tool no longer has to delete what it saved, and Inspect can now export a tool&#39;s data to a file and import it again.">
+<meta name="twitter:image" content="https://sanctum.enigma.sh/blog/sanctum-0-5-0/cover.png">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32 48x48">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../styles.css">
+<script src="../../assets/download.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <div class="wrap nav__inner">
+    <a class="wordmark" href="../../" aria-label="Sanctum home">SANCTUM<span class="wordmark__sq" aria-hidden="true"></span></a>
+    <div class="nav__links">
+      <a href="../../#how">How it works</a>
+      <a href="../../#tools">Signed tools</a>
+      <a href="../../#security">Security</a>
+      <a href="../../#compare">Compare</a>
+      <a href="../../#pricing">Pricing</a>
+      <a href="../../#faq">FAQ</a>
+      <a href="../../blog/">Blog</a>
+      <a href="../../docs/">Docs</a>
+    </div>
+    <div class="nav__cta">
+      <a class="btn btn--ghost btn--sm nav__gh" href="https://github.com/Enigma-Technologies-Solutions/sanctum" rel="noopener">GitHub</a>
+      <a class="btn btn--volt btn--sm" href="../../download/" data-download>Download</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main" class="section apps">
+  <div class="wrap">
+    <article class="blog blog--post">
+    <p class="eyebrow"><a href="../">Blog</a></p>
+    <p class="blog__date">December 13, 2026</p>
+    <h1 class="h2 blog__h1">Sanctum 0.5.0: a tool&#39;s data is yours to keep</h1>
+    <figure class="blog__cover"><img src="./cover.png" width="1200" height="630" alt=""></figure>
+    <div class="manual blog__body">
+<p>Sanctum 0.5.0 is about the data a tool saves. Until now, deleting a tool removed it without asking about that data, and there was no way to move a tool&#39;s data to another library or another computer. This release adds both. It is available on macOS and Linux for now, for a reason explained below.</p>
+<h4>Delete asks what to do with the data</h4>
+<p>Delete now offers two choices.</p>
+<p><strong>Delete, keep data</strong> removes the tool&#39;s files, versions and approvals but leaves what it saved. If you later add the same signed app again, from a <code>.sanctum</code> file or a registry, and it is signed by the same publisher key, it gets its data back. It does not get its approvals back, so every capability has to be approved again. If the app you add is signed by another key, it starts empty and Sanctum says why. An app id is only a name that anyone can write into a statement, so the publisher key decides whose data it is.</p>
+<p><strong>Delete with its data</strong> erases the tool&#39;s <code>localStorage</code>, IndexedDB databases and caches first, then deletes the tool. If the erase fails, nothing is deleted.</p>
+<h4>Export and import</h4>
+<p>Inspect has a new Data tab with <strong>Export data</strong> and <strong>Import data</strong>. An export writes the tool&#39;s <code>localStorage</code> to a file that only your account can read, since it may hold secrets. An import shows a preview first, then replaces the tool&#39;s <code>localStorage</code> with what the file holds.</p>
+<p>The rules are strict on purpose. Data from a signed app goes only into the same app. A file can change a tool&#39;s storage and nothing else, so it can never grant approvals or capabilities. Sanctum reads the file again before writing and refuses it if it changed after the preview. IndexedDB is not exported, because its values do not survive conversion to a file without loss; when a tool has IndexedDB databases, the export says how many it leaves out.</p>
+<p>Sanctum does all of this through the WebView itself rather than by reading the engine&#39;s storage files. A hidden window with the tool&#39;s address runs a small page of Sanctum&#39;s own, and the tool&#39;s code never runs alongside it. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/tool-data.md" rel="noopener noreferrer">tool data guide</a> covers the file format, the limits and how the checks work.</p>
+<h4>macOS and Linux only for now</h4>
+<p>On Windows, the WebView serves each tool from a different form of address, and we have not yet confirmed that every tool there has storage of its own. That question is finding F5 in the <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/security-review-threat-model.md" rel="noopener noreferrer">threat model</a>. Handing kept data back to a tool would make a shared address matter more, so on Windows Delete works as it did before and the Data tab is not shown. Keeping, exporting and importing data will come to Windows once F5 is settled.</p>
+<p>Sanctum 0.5.0 is available from the <a href="https://sanctum.enigma.sh/download/" rel="noopener noreferrer">download page</a>, and installed copies will offer the update. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/CHANGELOG.md" rel="noopener noreferrer">changelog</a> has the full list. Questions and reports are welcome at ultra@enigma.sh.</p>
+    </div>
+    <p class="blog__back"><a href="../">Back to the blog</a></p>
+    </article>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__bar">
+      <span class="ets" aria-hidden="true">ETS</span>
+      <span>© 2026 Enigma Technologies Solutions</span>
+      <span class="foot__bar-sp">AGPL-3.0-only</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

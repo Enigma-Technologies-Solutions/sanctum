@@ -4,8 +4,15 @@
   <link href="https://sanctum.enigma.sh/blog/feed.xml" rel="self"/>
   <link href="https://sanctum.enigma.sh/blog/"/>
   <id>https://sanctum.enigma.sh/blog/</id>
-  <updated>2026-12-05T12:00:00Z</updated>
+  <updated>2026-12-13T12:00:00Z</updated>
   <author><name>Enigma Technologies Solutions</name></author>
+  <entry>
+    <title>Sanctum 0.5.0: a tool&#39;s data is yours to keep</title>
+    <link href="https://sanctum.enigma.sh/blog/sanctum-0-5-0/"/>
+    <id>https://sanctum.enigma.sh/blog/sanctum-0-5-0/</id>
+    <updated>2026-12-13T12:00:00Z</updated>
+    <summary>Deleting a tool no longer has to delete what it saved, and Inspect can now export a tool&#39;s data to a file and import it again.</summary>
+  </entry>
   <entry>
     <title>Sanctum 0.4.0: updates stay with their publisher</title>
     <link href="https://sanctum.enigma.sh/blog/sanctum-0-4-0/"/>
