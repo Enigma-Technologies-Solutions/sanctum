@@ -6,17 +6,23 @@
 //! `scan` and `verify` need no app data: they run the same scanner and the same bundle
 //! verification as the desktop app, so a publisher's CI can fail a build that would widen
 //! a tool's approval screen, and an administrator can check a file before handing it out.
-//! Nothing here opens the app's database or touches the network.
+//!
+//! `add` and `list` work on a library. `add` installs through `sanctum-library`, the code
+//! the app itself installs with, so it makes every check the app makes, the publisher pin
+//! included. `list` opens the library read-only. Nothing here touches the network.
 //!
 //! [`run`] takes the arguments and returns the text to print and an exit code, so tests
 //! drive it directly. `main.rs` only prints.
 
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
 use sanctum_bundle::{
     checksum_of, parse_bundle, parse_key_id, verify, Anchor, Bundle, Trust, COMPILED_ANCHORS,
     MAX_BUNDLE_BYTES,
 };
+use sanctum_library::bundle::{install_bundle_inner, InstallError};
+use sanctum_library::models::ToolWithVersion;
 use sanctum_scan::{extract_name, scan_html, undeclared, DetectedCapability};
 use serde_json::{json, Value};
 
@@ -32,6 +38,9 @@ pub const USAGE: &str = "\
 sanctum scan FILE [--json] [--declared JSON|JSONFILE] [--baseline FILE]
 sanctum verify FILE.sanctum [--json] [--anchor KEYID=NAME ...] [--allow-unanchored]
                             [--now UNIX]
+sanctum add FILE.sanctum [--library DIR] [--json] [--allow-unanchored]
+                         [--replace-publisher NEWKEY]
+sanctum list [--library DIR] [--json]
 sanctum --version
 
 scan      List what a tool appears to use, with the scanner Sanctum runs when a tool is
@@ -44,6 +53,16 @@ verify    Check a .sanctum bundle the way Sanctum does before installing it: the
           the file hash, who signed it, and that the scan finds nothing the publisher did
           not declare. Trusts the keys built into Sanctum unless --anchor is given.
           An unanchored signer fails unless --allow-unanchored.
+add       Install a .sanctum bundle into a Sanctum library, with every check the app makes
+          before it installs one. Creates the library if there is none yet. An update signed
+          by another key than the installed app is refused; --replace-publisher NEWKEY
+          installs it anyway when NEWKEY is the new signer's key, and clears its approvals.
+          Trusts only the keys built into Sanctum.
+list      List the tools in a library. Read-only.
+
+The library is --library DIR, else $SANCTUM_LIBRARY, else the app's own folder for this
+user (macOS ~/Library/Application Support/sh.enigma.sanctum, Linux ~/.local/share/
+sh.enigma.sanctum, Windows %APPDATA%\\sh.enigma.sanctum).
 
 Exit status: 0 all checks passed, 1 a check failed, 2 the command could not run.";
 
@@ -75,7 +94,14 @@ impl Outcome {
 // ── Arguments ─────────────────────────────────────────────────────────────────
 
 const FLAGS: &[&str] = &["json", "allow-unanchored", "help"];
-const VALUED: &[&str] = &["declared", "baseline", "anchor", "now"];
+const VALUED: &[&str] = &[
+    "declared",
+    "baseline",
+    "anchor",
+    "now",
+    "library",
+    "replace-publisher",
+];
 
 #[derive(Debug, Default)]
 struct Args {
@@ -141,6 +167,12 @@ impl Args {
 
 /// Run one command line (without the program name).
 pub fn run(raw: &[String]) -> Outcome {
+    run_at(raw, now_unix())
+}
+
+/// As [`run`], with the clock `add` checks certificates against. For tests: the published
+/// bundles carry certificates that expire, and there is deliberately no `--now` on `add`.
+pub fn run_at(raw: &[String], now: i64) -> Outcome {
     let Some(cmd) = raw.first() else {
         return Outcome::usage("give a command");
     };
@@ -153,7 +185,7 @@ pub fn run(raw: &[String]) -> Outcome {
             stdout: format!("{USAGE}\n"),
             ..Default::default()
         },
-        "scan" | "verify" => {
+        "scan" | "verify" | "add" | "list" => {
             let args = match Args::parse(&raw[1..]) {
                 Ok(a) => a,
                 Err(e) => return Outcome::usage(e),
@@ -164,10 +196,11 @@ pub fn run(raw: &[String]) -> Outcome {
                     ..Default::default()
                 };
             }
-            let r = if cmd == "scan" {
-                scan(&args)
-            } else {
-                verify_cmd(&args)
+            let r = match cmd.as_str() {
+                "scan" => scan(&args),
+                "verify" => verify_cmd(&args),
+                "add" => add(&args, now),
+                _ => list(&args),
             };
             r.unwrap_or_else(Outcome::error)
         }
@@ -487,6 +520,312 @@ fn verify_cmd(a: &Args) -> Result<Outcome, String> {
     Ok(Outcome {
         stdout,
         code: if ok { EXIT_OK } else { EXIT_CHECK_FAILED },
+        ..Default::default()
+    })
+}
+
+// ── The library ───────────────────────────────────────────────────────────────
+
+/// Which library a command works on: `--library`, else `$SANCTUM_LIBRARY` (when set and not
+/// empty), else the app's own folder for this user. Pure, so tests need not touch the
+/// environment.
+pub fn library_dir(
+    flag: Option<&str>,
+    env: Option<OsString>,
+    default: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    if let Some(f) = flag {
+        if f.is_empty() {
+            return Err("--library needs a folder".into());
+        }
+        return Ok(PathBuf::from(f));
+    }
+    if let Some(e) = env.filter(|e| !e.is_empty()) {
+        return Ok(PathBuf::from(e));
+    }
+    default.ok_or_else(|| {
+        "cannot tell where this user's data folder is; give --library DIR".to_string()
+    })
+}
+
+fn chosen_library(a: &Args) -> Result<PathBuf, String> {
+    library_dir(
+        a.one("library")?,
+        std::env::var_os("SANCTUM_LIBRARY"),
+        sanctum_library::default_dir(),
+    )
+}
+
+/// The library code is async (sqlx); the CLI runs it to completion on one thread.
+fn block_on<F: std::future::Future>(f: F) -> Result<F::Output, String> {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("cannot start: {e}"))?;
+    Ok(rt.block_on(f))
+}
+
+fn json_line(v: &Value) -> String {
+    format!("{}\n", serde_json::to_string_pretty(v).expect("json"))
+}
+
+fn label(name: Option<&str>) -> String {
+    name.map_or_else(|| "an unknown publisher".to_string(), str::to_string)
+}
+
+// ── add ───────────────────────────────────────────────────────────────────────
+
+fn refused(json_out: bool, out: Value, text: String) -> Outcome {
+    Outcome {
+        stdout: if json_out { json_line(&out) } else { text },
+        code: EXIT_CHECK_FAILED,
+        ..Default::default()
+    }
+}
+
+fn add(a: &Args, now: i64) -> Result<Outcome, String> {
+    a.only(&["json", "library", "allow-unanchored", "replace-publisher"])?;
+    let [path] = a.pos.as_slice() else {
+        return Ok(Outcome::usage("add takes one .sanctum file"));
+    };
+    if !is_bundle_path(path) {
+        return Ok(Outcome::usage(
+            "add takes a .sanctum bundle; Sanctum installs loose .html files only from the app",
+        ));
+    }
+    let json_out = a.flag("json");
+    let replace = a.one("replace-publisher")?;
+    if let Some(k) = replace {
+        parse_key_id(k).map_err(|e| format!("--replace-publisher {k}: {e}"))?;
+    }
+    let dir = chosen_library(a)?;
+    let text = read_text(path)?;
+    let bundle = parse_bundle(&text).map_err(|e| format!("{path}: {e}"))?;
+    let anchors = anchors(&[])?;
+
+    // Checks that need no library come first, so a refused file creates nothing. The
+    // install below makes them again, with the rest, in the code the app uses.
+    let v = match verify(&bundle, &anchors, now) {
+        Ok(v) => v,
+        Err(e) => {
+            let out =
+                json!({ "file": path, "ok": false, "code": "invalid", "error": e.to_string() });
+            return Ok(refused(json_out, out, format!("NOT INSTALLED: {e}\n")));
+        }
+    };
+    if let Trust::Unanchored { reason } = &v.trust {
+        if !a.flag("allow-unanchored") {
+            let why = reason
+                .as_ref()
+                .map(|r| format!(" ({r})"))
+                .unwrap_or_default();
+            let msg = format!(
+                "the signer is not a trusted publisher{why}; use --allow-unanchored to install it as from an unknown signer"
+            );
+            let out = json!({
+                "file": path, "ok": false, "code": "unanchored",
+                "signer": v.signer_key, "error": msg,
+            });
+            return Ok(refused(json_out, out, format!("NOT INSTALLED: {msg}\n")));
+        }
+    }
+    // Replacing a publisher is the one choice the app makes only after a screen naming both
+    // keys. Here the operator names the new key, so it must be the key that signed the file.
+    if let Some(k) = replace {
+        if k != v.signer_key {
+            return Ok(Outcome::usage(format!(
+                "--replace-publisher names key {k}, but {path} is signed by key {}",
+                v.signer_key
+            )));
+        }
+    }
+
+    let result = block_on(async {
+        let pool = sanctum_library::open_or_create(&dir).await?;
+        let r = install_bundle_inner(&pool, &dir, &text, &anchors, now, replace.is_some()).await;
+        pool.close().await;
+        Ok::<_, String>(r)
+    })??;
+
+    let lib = dir.display().to_string();
+    let done = match result {
+        Ok(done) => done,
+        Err(InstallError {
+            code,
+            message,
+            publisher_change,
+        }) => {
+            let mut out = json!({
+                "file": path, "ok": false, "code": code, "error": message, "library": lib,
+            });
+            let mut text = format!("NOT INSTALLED: {message}\n");
+            if let Some(c) = publisher_change {
+                out["publisher_change"] = json!(c);
+                text = format!(
+                    "NOT INSTALLED: {} is installed from another publisher.\n\n  installed  {}\n             key {}\n  this file  {}\n             key {}\n\nNothing was changed. To replace the tool anyway (it keeps its data and loses its\napprovals), run again with --replace-publisher {}\n",
+                    c.tool_name,
+                    label(c.installed_publisher.as_deref()),
+                    c.installed_key,
+                    label(c.new_publisher.as_deref()),
+                    c.new_key,
+                    c.new_key,
+                );
+            }
+            return Ok(refused(json_out, out, text));
+        }
+    };
+
+    let p = &done.provenance;
+    let stdout = if json_out {
+        json_line(&json!({
+            "file": path,
+            "ok": true,
+            "library": lib,
+            "tool_id": done.tool.id,
+            "new_tool": done.is_new_tool,
+            "app_id": p.app_id,
+            "name": done.tool.name,
+            "version": p.version,
+            "checksum": done.version.checksum,
+            "publisher": { "key": p.publisher_key, "name": p.publisher_name, "trust": p.trust },
+            "capabilities": done.version.manifest.detected,
+            "summary": summary(&done.version.manifest.detected),
+            "warnings": done.warnings,
+        }))
+    } else {
+        let what = if done.is_new_tool { "Added" } else { "Updated" };
+        let by = match &p.publisher_name {
+            Some(n) => format!("{n} (trusted publisher)"),
+            None => "an unknown signer".into(),
+        };
+        let mut s = format!(
+            "{what} {} {}\napp id     {}\ntool id    {}\nsigned by  {by}\nlibrary    {lib}\n\nAsks for:\n{}",
+            done.tool.name,
+            p.version,
+            p.app_id,
+            done.tool.id,
+            lines(&done.version.manifest.detected),
+        );
+        for w in &done.warnings {
+            s.push_str(&format!("\nNote: {w}\n"));
+        }
+        s.push_str("\nIt has no approvals: Sanctum asks the user the first time it needs any.\n");
+        s
+    };
+    Ok(Outcome {
+        stdout,
+        ..Default::default()
+    })
+}
+
+// ── list ──────────────────────────────────────────────────────────────────────
+
+fn version_of(t: &ToolWithVersion) -> String {
+    match (&t.provenance, &t.current_version) {
+        (Some(p), _) => p.version.clone(),
+        (None, Some(v)) => format!("v{}", v.version_num),
+        (None, None) => "-".into(),
+    }
+}
+
+fn publisher_of(t: &ToolWithVersion) -> String {
+    match &t.provenance {
+        Some(p) => match &p.publisher_name {
+            Some(n) => n.clone(),
+            None => "unknown signer".into(),
+        },
+        None => "not signed".into(),
+    }
+}
+
+fn list(a: &Args) -> Result<Outcome, String> {
+    a.only(&["json", "library"])?;
+    if !a.pos.is_empty() {
+        return Ok(Outcome::usage("list takes no file"));
+    }
+    let dir = chosen_library(a)?;
+    let tools = block_on(async {
+        let pool = sanctum_library::open_read_only(&dir).await?;
+        let r = sanctum_library::list::list_tools(&pool).await;
+        pool.close().await;
+        r
+    })??;
+    let lib = dir.display().to_string();
+
+    let stdout = if a.flag("json") {
+        let items: Vec<Value> = tools
+            .iter()
+            .map(|t| {
+                let caps = t
+                    .current_version
+                    .as_ref()
+                    .map(|v| v.manifest.detected.clone())
+                    .unwrap_or_default();
+                json!({
+                    "tool_id": t.tool.id,
+                    "name": t.tool.name,
+                    "app_id": t.provenance.as_ref().map(|p| &p.app_id),
+                    "version": version_of(t),
+                    "version_count": t.all_versions.len(),
+                    "checksum": t.current_version.as_ref().map(|v| &v.checksum),
+                    "publisher": t.provenance.as_ref().map(|p| json!({
+                        "key": p.publisher_key, "name": p.publisher_name, "trust": p.trust,
+                    })),
+                    "origin": t.tool.origin,
+                    "capabilities": caps,
+                    "approvals": t.tool.approvals,
+                    "updated_at": t.tool.updated_at,
+                })
+            })
+            .collect();
+        json_line(&json!({ "library": lib, "tools": items }))
+    } else if tools.is_empty() {
+        format!("No tools in {lib}\n")
+    } else {
+        let rows: Vec<[String; 5]> = tools
+            .iter()
+            .map(|t| {
+                [
+                    t.tool.name.clone(),
+                    version_of(t),
+                    publisher_of(t),
+                    t.provenance
+                        .as_ref()
+                        .map_or_else(|| "-".into(), |p| p.app_id.clone()),
+                    t.tool.id.clone(),
+                ]
+            })
+            .collect();
+        let head = ["NAME", "VERSION", "PUBLISHER", "APP ID", "TOOL ID"];
+        let mut w = head.map(|h| h.chars().count());
+        for r in &rows {
+            for (i, c) in r.iter().enumerate() {
+                w[i] = w[i].max(c.chars().count());
+            }
+        }
+        let fmt = |r: [&str; 5]| -> String {
+            let mut line = String::new();
+            for (i, c) in r.iter().enumerate() {
+                if i == 4 {
+                    line.push_str(c);
+                } else {
+                    let pad = w[i] - c.chars().count();
+                    line.push_str(c);
+                    line.push_str(&" ".repeat(pad + 2));
+                }
+            }
+            line.push('\n');
+            line
+        };
+        let mut s = format!("Library: {lib}\n\n");
+        s.push_str(&fmt(head));
+        for r in &rows {
+            s.push_str(&fmt([&r[0], &r[1], &r[2], &r[3], &r[4]]));
+        }
+        s
+    };
+    Ok(Outcome {
+        stdout,
         ..Default::default()
     })
 }
