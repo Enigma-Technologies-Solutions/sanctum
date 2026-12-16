@@ -74,7 +74,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            src-tauri/crates/sanctum-cli
 
       - name: Install Linux WebKit + GTK deps
         if: startsWith(matrix.os, 'ubuntu-')
@@ -234,9 +236,104 @@ jobs:
             Windows: the installers aren't code-signed yet. If SmartScreen blocks one,
             click "More info", then "Run anyway".
             Linux: packages are unsigned, which is usual for .deb, .rpm and .AppImage.
+
+            Command line: the sanctum-cli-* archives hold the `sanctum` command for each
+            platform, with a .sha256 file beside each. See docs/cli.md.
           releaseDraft:  true    # review before publishing; flip to false to auto-publish
           prerelease:    false
           args:          ${{ matrix.tauri-args }}
+
+      # ── The sanctum command line ────────────────────────────────────────────
+      #
+      # src-tauri/crates/sanctum-cli is its own crate with its own Cargo.lock, so it is
+      # built here by manifest path. One archive per platform, named without a version
+      # so releases/latest/download/<name> always works (scripts/lib/download.mjs, CLI),
+      # each with a .sha256 beside it. The archive holds the binary and LICENSE.
+      #
+      # macOS: one universal binary from the two targets this leg already has. When the
+      # signing step above armed the Apple secrets, the binary is signed with the
+      # Developer ID (hardened runtime) and notarized, so Gatekeeper lets it run after a
+      # browser download. Without them it is left unsigned, as the app is.
+      - name: Build the sanctum command line
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.artifact }}
+        run: |
+          set -euo pipefail
+          m=src-tauri/crates/sanctum-cli/Cargo.toml
+          t=src-tauri/crates/sanctum-cli/target
+          pkg="$RUNNER_TEMP/cli/pkg"
+          mkdir -p "$pkg"
+          case "$PLATFORM" in
+            macos-universal)
+              cargo build --release --locked --manifest-path "$m" --target aarch64-apple-darwin
+              cargo build --release --locked --manifest-path "$m" --target x86_64-apple-darwin
+              lipo -create -output "$pkg/sanctum" \
+                "$t/aarch64-apple-darwin/release/sanctum" "$t/x86_64-apple-darwin/release/sanctum"
+              lipo -info "$pkg/sanctum" ;;
+            windows-x86_64)
+              cargo build --release --locked --manifest-path "$m"
+              cp "$t/release/sanctum.exe" "$pkg/" ;;
+            linux-*)
+              cargo build --release --locked --manifest-path "$m"
+              cp "$t/release/sanctum" "$pkg/" ;;
+            *) echo "::error::unknown platform $PLATFORM"; exit 1 ;;
+          esac
+          cp LICENSE "$pkg/"
+          "$pkg"/sanctum* --version
+
+      - name: Sign and notarize the sanctum command line (macOS)
+        if: startsWith(matrix.os, 'macos-') && env.APPLE_CERTIFICATE != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/cli/pkg/sanctum"
+          kc="$RUNNER_TEMP/cli-signing.keychain-db"
+          kp=$(openssl rand -hex 24)
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cli-cert.p12"
+          security create-keychain -p "$kp" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kp" "$kc"
+          security import "$RUNNER_TEMP/cli-cert.p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" >/dev/null
+          rm -f "$RUNNER_TEMP/cli-cert.p12"
+          codesign --force --options runtime --timestamp --keychain "$kc" \
+            --sign "$APPLE_SIGNING_IDENTITY" "$bin"
+          codesign --verify --strict --verbose=2 "$bin"
+          ditto -c -k "$bin" "$RUNNER_TEMP/cli-notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/cli-notarize.zip" --wait \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD"
+          security delete-keychain "$kc"
+
+      - name: Package the sanctum command line
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.artifact }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cli"
+          case "$PLATFORM" in
+            macos-universal) name=sanctum-cli-macos-universal.tar.gz ;;
+            windows-x86_64)  name=sanctum-cli-windows-x64.zip ;;
+            linux-x86_64)    name=sanctum-cli-linux-x86_64.tar.gz ;;
+            linux-arm64)     name=sanctum-cli-linux-arm64.tar.gz ;;
+            *) echo "::error::unknown platform $PLATFORM"; exit 1 ;;
+          esac
+          mkdir -p out
+          case "$name" in
+            *.zip) (cd pkg && 7z a -tzip -bso0 "../out/$name" sanctum.exe LICENSE) ;;
+            *)     tar -C pkg -czf "out/$name" sanctum LICENSE ;;
+          esac
+          if command -v sha256sum >/dev/null; then sum=sha256sum; else sum='shasum -a 256'; fi
+          (cd out && $sum "$name" > "$name.sha256" && cat "$name.sha256")
+
+      - name: Attach the sanctum command line
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/cli/out/* --clobber --repo "$GITHUB_REPOSITORY"
 
       # ── Stable names for the website ────────────────────────────────────────
       #
@@ -305,3 +402,4 @@ jobs:
             src-tauri/target/**/release/bundle/deb/*.deb
             src-tauri/target/**/release/bundle/appimage/*.AppImage
             src-tauri/target/**/release/bundle/rpm/*.rpm
+            ${{ runner.temp }}/cli/out/*

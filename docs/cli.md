@@ -18,8 +18,30 @@ It is meant for three jobs:
 
 ## Install
 
-The command is not in the release downloads yet. Build it from a checkout with Rust 1.88
-or newer:
+From 0.6.0, every release carries the command for each platform, next to the app's
+installers, with a `.sha256` file beside each archive:
+
+| Platform | File |
+| --- | --- |
+| macOS, Apple silicon and Intel | `sanctum-cli-macos-universal.tar.gz` |
+| Windows, x64 | `sanctum-cli-windows-x64.zip` |
+| Linux, x86_64 | `sanctum-cli-linux-x86_64.tar.gz` |
+| Linux, arm64 | `sanctum-cli-linux-arm64.tar.gz` |
+
+The newest is always at
+`https://github.com/Enigma-Technologies-Solutions/sanctum/releases/latest/download/<file>`.
+On macOS the binary is signed and notarized like the app. For example, on Linux x86_64:
+
+```bash
+base=https://github.com/Enigma-Technologies-Solutions/sanctum/releases/latest/download
+curl -LO "$base/sanctum-cli-linux-x86_64.tar.gz" -LO "$base/sanctum-cli-linux-x86_64.tar.gz.sha256"
+sha256sum -c sanctum-cli-linux-x86_64.tar.gz.sha256
+tar xzf sanctum-cli-linux-x86_64.tar.gz
+sudo install sanctum /usr/local/bin/
+sanctum --version
+```
+
+Or build it from a checkout with Rust 1.88 or newer:
 
 ```bash
 cargo install --path src-tauri/crates/sanctum-cli
