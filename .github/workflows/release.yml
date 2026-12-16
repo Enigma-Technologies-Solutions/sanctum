@@ -296,6 +296,10 @@ jobs:
           security unlock-keychain -p "$kp" "$kc"
           security import "$RUNNER_TEMP/cli-cert.p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" >/dev/null
+          # codesign finds an identity only in a keychain on the user search list, even with
+          # --keychain ("no identity found" otherwise). delete-keychain takes it off again.
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$kc"
           rm -f "$RUNNER_TEMP/cli-cert.p12"
           codesign --force --options runtime --timestamp --keychain "$kc" \
             --sign "$APPLE_SIGNING_IDENTITY" "$bin"
