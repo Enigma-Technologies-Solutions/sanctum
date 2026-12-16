@@ -130,6 +130,13 @@ export class App {
     return r.ok;
   }
 
+  /** Closes a window by label, as its close button would. */
+  async close(window) {
+    const r = await this.socket.request({ op: 'close', window });
+    if (r.error) throw new Error(r.error);
+    return r.ok;
+  }
+
   async windows() {
     return (await this.socket.request({ op: 'windows' })).ok;
   }

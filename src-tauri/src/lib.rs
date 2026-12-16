@@ -18,6 +18,7 @@ pub mod registry;
 pub mod signing;
 pub mod smartcard;
 pub mod tool_data;
+pub mod tool_info;
 pub mod trust;
 
 // ── Managed state ─────────────────────────────────────────────────────────────

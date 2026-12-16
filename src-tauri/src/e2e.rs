@@ -13,6 +13,9 @@
 //!   works only in Sanctum's windows (main, create), never in tool or preview windows, which have
 //!   no IPC.
 //! - `{"id":2,"op":"windows"}` answers the labels of the open windows.
+//! - `{"id":4,"op":"close","window":"tool-…"}` closes that window, as its close button would.
+//!   Tool windows cannot answer `eval`, so a test lets the page write to its own storage, closes
+//!   the window, and reads the storage back with a data export.
 //! - `{"id":3,"op":"browser"}` answers the addresses Sanctum would have opened in the browser.
 //!   While the socket is on, sign-in records the address instead of opening it.
 //! - While the socket is on, exporting a tool's data skips the save dialog and writes the file
@@ -151,6 +154,16 @@ mod imp {
                 json!({"id": id, "ok": labels})
             }
             "browser" => json!({"id": id, "ok": *BROWSER.lock().unwrap()}),
+            "close" => {
+                let label = str_of("window");
+                match app.get_webview_window(&label) {
+                    None => json!({"id": id, "error": format!("no window {label}")}),
+                    Some(win) => match win.close() {
+                        Ok(()) => json!({"id": id, "ok": true}),
+                        Err(e) => json!({"id": id, "error": e.to_string()}),
+                    },
+                }
+            }
             "eval" => {
                 let label = str_of("window");
                 let Some(win) = app.get_webview_window(&label) else {

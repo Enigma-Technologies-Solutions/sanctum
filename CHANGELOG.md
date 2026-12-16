@@ -13,6 +13,19 @@ section behind.
 
 ## [Unreleased]
 
+### Added
+
+- Every tool window, drafts included, has a read-only `window.sanctum.tool`: the checksum of
+  the running file, the approvals the window enforces, and the signature Sanctum recorded
+  (publisher key, name when anchored, trust, app id, version), or `null`. Set by Rust when the
+  window opens, frozen, and it grants nothing. The Sanctum version is not exposed. See
+  `docs/tool-info.md`. (#7)
+
+### Changed
+
+- `window.sanctum` now exists in every tool window. A tool that used `window.sanctum` alone to
+  detect smart card access must check `window.sanctum.smartcard` instead. (#7)
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

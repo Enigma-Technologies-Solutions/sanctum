@@ -38,60 +38,8 @@ const BLOCK_TAURI_IPC: &str = r#"
 })();
 "#;
 
-/// Bridge injected only into tool windows whose user approved smart card
-/// access. It is a thin wrapper over same-origin fetches to the `__sanctum/v1`
-/// endpoints served by the custom protocol handler; every check that matters
-/// lives in Rust (see `crate::smartcard`), because anything defined here runs
-/// in the page's own JS context and a determined tool can reimplement it.
-///
-/// What the injection *does* buy: a tool with no approval gets no
-/// `window.sanctum` at all, so feature detection reflects the grant, and the
-/// surface a tool sees is five named operations rather than a general IPC
-/// bridge. Tauri's own IPC globals stay removed by BLOCK_TAURI_IPC either way.
-const SMARTCARD_BRIDGE: &str = r#"
-(function () {
-  'use strict';
-  const BASE = '/__sanctum/v1/';
-
-  async function call(op, params) {
-    const qs = new URLSearchParams(params || {}).toString();
-    const res = await fetch(BASE + op + (qs ? '?' + qs : ''), { cache: 'no-store' });
-    let body = null;
-    try { body = await res.json(); } catch (_) {}
-    if (!res.ok) {
-      throw new Error((body && body.error) || ('Sanctum refused the request (' + res.status + ')'));
-    }
-    if (!body) throw new Error('Sanctum bridge returned a malformed response');
-    return body;
-  }
-
-  function makeSession(info) {
-    const id = info.session;
-    return Object.freeze({
-      id: id,
-      reader: info.reader,
-      atr: info.atr,
-      // Select an applet by AID. Refused unless the user approved that AID.
-      select: function (aid) { return call('select', { session: id, aid: aid }); },
-      // Send one command APDU as hex. Resolves to { sw, data, ok }.
-      transmit: function (apdu) { return call('transmit', { session: id, apdu: apdu }); },
-      close: function () { return call('close', { session: id }); },
-    });
-  }
-
-  const smartcard = Object.freeze({
-    listReaders: async function () { return (await call('readers')).readers; },
-    open: async function (reader) { return makeSession(await call('open', { reader: reader })); },
-  });
-
-  Object.defineProperty(window, 'sanctum', {
-    value: Object.freeze({ smartcard: smartcard }),
-    writable: false,
-    configurable: false,
-    enumerable: true,
-  });
-})();
-"#;
+// `window.sanctum` (sanctum.tool, and sanctum.smartcard with a card grant) is built per window
+// by `crate::tool_info::sanctum_global_script`.
 
 /// CSP with everything denied — applied when no capabilities are approved.
 const BASELINE_CSP: &str = concat!(
@@ -316,6 +264,15 @@ pub fn open_draft_window(
     let url = url::Url::parse(&format!("sanctum-tool://{label}/index.html"))
         .map_err(|e| format!("Bad URL: {e}"))?;
     let none: Vec<DetectedCapability> = Vec::new();
+    // sanctum.tool for the draft: the hash of the copy this window will serve.
+    let copy = std::fs::read(dir.join("index.html")).map_err(|e| {
+        let _ = std::fs::remove_dir_all(&dir);
+        format!("Cannot read the draft: {e}")
+    })?;
+    let global = crate::tool_info::sanctum_global_script(
+        &crate::tool_info::ToolInfo::for_draft(&hash_bytes_hex(&copy)),
+        false,
+    );
     {
         let paths = app.state::<ActiveToolPaths>();
         paths.0.lock().unwrap().insert(
@@ -331,6 +288,7 @@ pub fn open_draft_window(
     let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::CustomProtocol(url))
         .title("Draft | Not added to Sanctum, no access granted")
         .initialization_script(BLOCK_TAURI_IPC)
+        .initialization_script(&global)
         .on_navigation(move |url| is_allowed_tool_navigation(url, &nav_host))
         .on_new_window(deny_new_window)
         .on_download(crate::commands::downloads::handler(
@@ -487,6 +445,9 @@ pub async fn open_tool_window(
     let _manifest: ToolManifest =
         serde_json::from_str(&manifest_json).map_err(|e| e.to_string())?;
 
+    // 3b. Signature recorded for the verified version, for sanctum.tool.signed.
+    let provenance = crate::commands::bundle::load_provenance(&db.0, &actual_sha).await;
+
     // 4. Build dynamic CSP from user approvals (only capabilities that were
     //    actually detected in this version are meaningful; extras are harmless).
     let csp = build_tool_csp(&approvals);
@@ -541,9 +502,13 @@ pub async fn open_tool_window(
         .min_inner_size(400.0, 300.0)
         .center();
 
-    if crate::smartcard::has_smartcard_capability(&approvals) {
-        builder = builder.initialization_script(SMARTCARD_BRIDGE);
-    }
+    // window.sanctum: sanctum.tool always (read-only, grants nothing), sanctum.smartcard only
+    // with a card grant. Built from the same approvals snapshot as the CSP above.
+    let info = crate::tool_info::ToolInfo::for_tool(&actual_sha, &approvals, provenance.as_ref());
+    builder = builder.initialization_script(crate::tool_info::sanctum_global_script(
+        &info,
+        crate::smartcard::has_smartcard_capability(&approvals),
+    ));
 
     let window = builder.build().map_err(|e| e.to_string())?;
 
@@ -595,6 +560,30 @@ mod tests {
             integrity < gate && gate < revoked && revoked < window,
             "policy gate is out of order"
         );
+    }
+
+    /// sanctum.tool reports the hash that was just verified and the signature recorded for it,
+    /// and is built from the same approvals as the CSP. The hidden data window, which serves
+    /// Sanctum's own page, gets no window.sanctum at all.
+    #[test]
+    fn tool_window_reports_the_verified_hash_and_the_data_window_gets_nothing() {
+        let src = include_str!("runner.rs");
+        let body = &src[src.find("pub async fn open_tool_window").unwrap()..];
+        let integrity = body.find("let actual_sha = hash_bytes_hex").unwrap();
+        let prov = body
+            .find("load_provenance(&db.0, &actual_sha)")
+            .expect("provenance must be read for the verified hash");
+        let info = body
+            .find("ToolInfo::for_tool(&actual_sha, &approvals, provenance.as_ref())")
+            .expect("sanctum.tool must use the verified hash and the CSP's approvals");
+        let csp = body.find("build_tool_csp(&approvals)").unwrap();
+        let build = body.find("builder.build()").unwrap();
+        assert!(integrity < prov && csp < info && info < build);
+
+        let start = src.find("pub fn open_data_window").unwrap();
+        let data = &src[start..start + src[start..].find("#[command]").unwrap()];
+        assert!(!data.contains("sanctum_global_script"));
+        assert!(!data.contains("&global"));
     }
     use crate::models::NetCapability;
 
@@ -1051,7 +1040,10 @@ mod tests {
         }
         // Nothing in it hands the page a grant.
         assert!(!body.contains("approvals.clone()"));
-        assert!(!body.contains("SMARTCARD_BRIDGE"));
+        assert!(!body.contains("has_smartcard_capability"));
+        // It gets sanctum.tool, built as a draft's: nothing approved, nothing signed.
+        assert!(body.contains("ToolInfo::for_draft(&hash_bytes_hex(&copy))"));
+        assert!(body.contains(".initialization_script(&global)"));
         assert_eq!(draft_tool_id("abc"), "draft-abc");
     }
 }
