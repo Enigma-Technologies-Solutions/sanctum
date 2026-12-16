@@ -68,6 +68,8 @@ arboard = "3"
 # is one implementation of what "verified" means.
 sanctum-bundle = { path = "crates/sanctum-bundle" }
 sanctum-scan = { path = "crates/sanctum-scan" }
+# The library on disk (database, storing tools, installing bundles), shared with the CLI.
+sanctum-library = { path = "crates/sanctum-library" }
 webbrowser = { version = "1.2.4", features = ["hardened"] }
 # First-use download of Codex: gzip + tar, the same crates the updater already uses.
 flate2 = "1"

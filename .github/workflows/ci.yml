@@ -79,7 +79,7 @@ jobs:
       - name: Crates (fmt, clippy, test)
         run: |
           set -euo pipefail
-          for c in sanctum-bundle sanctum-scan sanctum-cli; do
+          for c in sanctum-bundle sanctum-scan sanctum-library sanctum-cli; do
             m=src-tauri/crates/$c/Cargo.toml
             echo "::group::$c"
             cargo fmt --manifest-path "$m" -- --check

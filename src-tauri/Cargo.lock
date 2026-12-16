@@ -3770,6 +3770,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "sanctum-bundle",
+ "sanctum-library",
  "sanctum-scan",
  "serde",
  "serde_json",
@@ -3801,6 +3802,22 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "sanctum-library"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "dirs",
+ "hex",
+ "sanctum-bundle",
+ "sanctum-scan",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "uuid",
 ]
 
 [[package]]

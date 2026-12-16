@@ -20,11 +20,21 @@ section behind.
   (publisher key, name when anchored, trust, app id, version), or `null`. Set by Rust when the
   window opens, frozen, and it grants nothing. The Sanctum version is not exposed. See
   `docs/tool-info.md`. (#7)
+- `sanctum add` installs a signed bundle into a library without opening the app, for
+  provisioning, and `sanctum list` lists a library. `add` makes every check the app makes,
+  in the same code: signature, declaration, downgrade, and the publisher pin. An update
+  signed by another key is refused and both keys are named; `--replace-publisher NEWKEY`
+  replaces the tool only when NEWKEY signed the file, and clears its approvals. An unknown
+  signer needs `--allow-unanchored`. The library is `--library`, `SANCTUM_LIBRARY`, or the
+  app's own folder. See `docs/cli.md`. (#8)
 
 ### Changed
 
 - `window.sanctum` now exists in every tool window. A tool that used `window.sanctum` alone to
   detect smart card access must check `window.sanctum.smartcard` instead. (#7)
+- The library code (database, storing versions, installing bundles, listing) moved from the
+  app into a crate, `sanctum-library`, that the app and the command line share. The app
+  behaves as before. The `sanctum` command line is now 0.2.0.
 
 ## [0.5.0] - 2026-12-13
 

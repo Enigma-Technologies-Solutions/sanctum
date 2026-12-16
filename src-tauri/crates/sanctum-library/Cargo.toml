@@ -1,0 +1,27 @@
+[package]
+name = "sanctum-library"
+version = "0.1.0"
+edition = "2021"
+description = "Sanctum's library on disk: the database, storing tools, and installing signed bundles. Shared by the app and the sanctum CLI."
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+name = "sanctum_library"
+path = "src/lib.rs"
+
+[dependencies]
+sanctum-bundle = { path = "../sanctum-bundle" }
+sanctum-scan = { path = "../sanctum-scan" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio"] }
+# The same crate Tauri asks for the app's data directory, so the CLI finds the same folder.
+dirs = "6"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }

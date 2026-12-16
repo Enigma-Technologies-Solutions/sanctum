@@ -76,6 +76,10 @@ Not run on a real machine:
 - [ ] Windows and Linux: `sanctum://` link delivery and single-instance behaviour on a second click.
 - [ ] Linux AppImage scheme registration.
 - [ ] The Linux updater (the `latest.json` has deb and rpm entries that nobody has tried).
+- [ ] `sanctum add` into the real app's library: a tool added while the app is closed shows when
+  it opens, and one added while it is open shows after a reload. On Windows and Linux, also that
+  `add` and `list` with no `--library` find the app's folder (`%APPDATA%\sh.enigma.sanctum`,
+  `~/.local/share/sh.enigma.sanctum`). Tests cover the macOS path and the shared install code.
 - [ ] VoiceOver.
 
 Say so in the release notes if asked; the post makes no platform-specific claim.
