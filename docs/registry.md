@@ -177,7 +177,8 @@ which supports Ed25519, or a cloud HSM) are the next step and do not change the 
 
 **Stage 2a is built:** `pinned_checksums` only, read from an admin-owned file, enforced in
 `open_tool_window` against the freshly verified hash, failing closed on a broken file. See
-[policy.md](policy.md). The rest of this section is stage 2b.
+[policy.md](policy.md). The rest of this section is stage 2b, now designed in
+[enterprise-trust.md](enterprise-trust.md), which drops `grants`: a policy only restricts.
 
 A read-only policy file deployed by MDM (macOS configuration profile, Windows registry or
 GPO, `/etc/sanctum/policy.json` on Linux), signed by the organisation's policy key, which
