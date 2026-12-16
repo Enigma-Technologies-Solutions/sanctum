@@ -176,7 +176,7 @@ stay where they are. Delete agent data, in Settings, signs out and removes them.
 | Signed + notarized release builds | macOS done, Windows pending |
 | Signed auto-updates | Wired up; first real test is the 0.1.1 update |
 | AST-based scanner (catches obfuscation) | roadmap |
-| Org policy file | roadmap |
+| Org policy file | Pinned checksums done ([guide](docs/policy.md)); full policy and turning Create off designed ([design](docs/enterprise-trust.md)) |
 | Signed Catalogue and registries | Done in 0.2.0 ([format](docs/registry-format.md), [run your own](docs/run-your-own-registry.md)) |
 | White-label builds | A fork, not a setting: [guide](docs/white-label.md) |
 
