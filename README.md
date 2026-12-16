@@ -249,7 +249,7 @@ user is agreeing to something readable. A tool that builds its AID at run time
 gets `(dynamic)`, which grants reader discovery and nothing else.
 
 Approved tools get `window.sanctum.smartcard`, injected only when the grant
-exists:
+exists. Every tool has `window.sanctum` (see below), so check `sanctum.smartcard`:
 
 ```js
 const readers = await sanctum.smartcard.listReaders();
@@ -277,6 +277,22 @@ anything the page can set. Enforcement lives in `smartcard.rs`:
 The one CSP change: an approved tool gets `connect-src 'self'`, which is its own
 `sanctum-tool://` origin. It opens no path off the machine.
 
+### What a tool can learn about itself
+
+Every tool window, drafts included, has a read-only `window.sanctum.tool`, set by Rust when
+the window opens. It grants nothing: no request, no IPC, no change to the policy.
+
+```js
+sanctum.tool.checksum  // "sha256:…" of the bytes being served
+sanctum.tool.approved  // ["storage", {"net": ["api.example.com"]}], what this window enforces
+sanctum.tool.signed    // null, or { publisher: "ed25519:…", name, trust, app, version }
+```
+
+A tool can use it to show which build is running, or to explain a feature that is off instead
+of failing on a CSP error. It is not proof of anything: any page can draw "verified", so the
+window title stays the only thing the user can trust. The Sanctum version is not exposed. Full
+API and threat model: [docs/tool-info.md](docs/tool-info.md).
+
 Scanner limitations: dynamic string construction, obfuscated/minified code, CDN-loaded scripts. The sandbox enforces limits regardless of what the scan finds.
 
 ---
@@ -297,7 +313,7 @@ Scanner limitations: dynamic string construction, obfuscated/minified code, CDN-
 
 ### What Sanctum does not prevent (v0)
 
-- **Phishing / fake UI.** A tool can display anything. The `⚠ Third-party tool` window title and capability summary are the only mitigations.
+- **Phishing / fake UI.** A tool can display anything. The `⚠ Third-party tool` window title and capability summary are the only mitigations. That includes `sanctum.tool`: a page can show "signed and verified" whatever it says, so it is information for the tool, never proof to the user or to a server.
 - **LAN timing probes.** `connect-src 'none'` blocks HTTP exfiltration but not timing-based side channels via `<img>` data URIs. Navigation to loopback (`*.localhost`) is permitted on Windows, where the custom protocol is served over `http://<scheme>.localhost`; that path has not yet been verified on a real Windows build.
 - **Cross-tool CPU/memory timing.** Tools share one Tauri process, so OS-level side channels exist.
 - **Tool crashing the host.** The tool window and host share one Tauri process. A WebKit crash in a tool takes down the app.

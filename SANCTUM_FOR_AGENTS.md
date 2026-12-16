@@ -94,6 +94,16 @@ The scan is a set of regular expressions. It misses URLs built from pieces (`"ht
 
 Approvals apply the next time the tool's window is opened.
 
+## What a tool can read about itself
+
+Every tool window has a read-only `window.sanctum.tool`, drafts included:
+`checksum` (`"sha256:…"` of the running file), `approved` (the approvals above, as this window
+enforces them) and `signed` (`null`, or `{ publisher, name, trust, app, version }` for a signed
+app). Use it to explain a disabled feature: if `approved` has no `{"net": […]}` entry, say that
+network access was not approved instead of letting `fetch` fail. Check `sanctum.smartcard`,
+not `window.sanctum`, for the card bridge. It grants nothing and proves nothing to the user.
+Details: [docs/tool-info.md](docs/tool-info.md).
+
 ## Network access
 
 A tool that calls an external service needs to:
