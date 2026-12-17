@@ -59,8 +59,8 @@ export const PLATFORMS = [
 
 /**
  * The `sanctum` command line, one archive per platform (.github/workflows/release.yml, "Package
- * the sanctum command line"), each with `<file>.sha256` beside it. Not on the download page yet:
- * these links only work once a release that carries them is published.
+ * the sanctum command line"), each with `<file>.sha256` beside it. 0.6.0 is the first release
+ * that carries them. The download page lists them after the installers.
  */
 export const CLI = [
   { key: 'mac', file: 'sanctum-cli-macos-universal.tar.gz' },
@@ -139,6 +139,16 @@ export function downloadPage({ siteUrl }) {
     <p class="lede">Free for individuals, with no account. Each link downloads the latest release directly. Older versions, checksums and the changelog are on the <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/releases" rel="noopener">releases page</a>.</p>
     <div class="apps__list">${cards}
     </div>
+    <article class="card app" id="command-line">
+      <h2 class="app__name">Command line</h2>
+      <p class="app__desc">The <code>sanctum</code> command scans and verifies tools, and installs signed ones into a library without opening the app, for setting up machines from a script. Each archive holds the command and its licence, with a SHA-256 checksum beside it. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/cli.md" rel="noopener">command line guide</a> covers installing and using it.</p>
+      <ul class="fine">
+${CLI.map((c) => {
+    const name = PLATFORMS.find((p) => p.key === c.key).name;
+    return `        <li>${esc(name)}: <a href="${esc(LATEST + c.file)}">${esc(c.file)}</a> (<a href="${esc(LATEST + c.file + '.sha256')}">checksum</a>)</li>`;
+  }).join('\n')}
+      </ul>
+    </article>
     <p class="fine">Sanctum checks for updates on its own and asks before installing one. Every update is signature-checked against a key built into the app.</p>`;
   return shell({
     title: 'Download | Sanctum',

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctum 0.6.0: the sanctum command, and what a tool can know about itself | Sanctum</title>
+<meta name="description" content="The sanctum command now ships with every release, and can add a signed tool to a library without opening the app. Tools can read what Sanctum checked and approved for them.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://sanctum.enigma.sh/blog/sanctum-0-6-0/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Sanctum">
+<meta property="og:title" content="Sanctum 0.6.0: the sanctum command, and what a tool can know about itself | Sanctum">
+<meta property="og:description" content="The sanctum command now ships with every release, and can add a signed tool to a library without opening the app. Tools can read what Sanctum checked and approved for them.">
+<meta property="og:url" content="https://sanctum.enigma.sh/blog/sanctum-0-6-0/">
+<meta property="og:image" content="https://sanctum.enigma.sh/blog/sanctum-0-6-0/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sanctum 0.6.0: the sanctum command, and what a tool can know about itself | Sanctum">
+<meta name="twitter:description" content="The sanctum command now ships with every release, and can add a signed tool to a library without opening the app. Tools can read what Sanctum checked and approved for them.">
+<meta name="twitter:image" content="https://sanctum.enigma.sh/blog/sanctum-0-6-0/cover.png">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32 48x48">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../styles.css">
+<script src="../../assets/download.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <div class="wrap nav__inner">
+    <a class="wordmark" href="../../" aria-label="Sanctum home">SANCTUM<span class="wordmark__sq" aria-hidden="true"></span></a>
+    <div class="nav__links">
+      <a href="../../#how">How it works</a>
+      <a href="../../#tools">Signed tools</a>
+      <a href="../../#security">Security</a>
+      <a href="../../#compare">Compare</a>
+      <a href="../../#pricing">Pricing</a>
+      <a href="../../#faq">FAQ</a>
+      <a href="../../blog/">Blog</a>
+      <a href="../../docs/">Docs</a>
+    </div>
+    <div class="nav__cta">
+      <a class="btn btn--ghost btn--sm nav__gh" href="https://github.com/Enigma-Technologies-Solutions/sanctum" rel="noopener">GitHub</a>
+      <a class="btn btn--volt btn--sm" href="../../download/" data-download>Download</a>
+    </div>
+  </div>
+</nav>
+
+<main id="main" class="section apps">
+  <div class="wrap">
+    <article class="blog blog--post">
+    <p class="eyebrow"><a href="../">Blog</a></p>
+    <p class="blog__date">December 17, 2026</p>
+    <h1 class="h2 blog__h1">Sanctum 0.6.0: the sanctum command, and what a tool can know about itself</h1>
+    <figure class="blog__cover"><img src="./cover.png" width="1200" height="630" alt=""></figure>
+    <div class="manual blog__body">
+<p>Sanctum 0.6.0 is mostly for the people who deploy tools and the people who write them. Organisations can now provision a machine from a script, and a tool can see what Sanctum verified before it ran.</p>
+<h4>The sanctum command, in the downloads</h4>
+<p>The <code>sanctum</code> command has existed for a few releases, but only for people who built it from source. From 0.6.0 every release carries it for macOS (one binary for Apple silicon and Intel, signed and notarized), Windows x64, and Linux on x86_64 and arm64. Each archive has a <code>.sha256</code> file beside it.</p>
+<p><code>sanctum scan</code> and <code>sanctum verify</code> read a file and change nothing, which is what a publisher needs in CI. This release adds two commands that work on a library.</p>
+<ul><li><code>sanctum add</code> installs a signed <code>.sanctum</code> bundle into a library without opening the app, so a machine can be set up from a script. It runs the same checks as the app, in the same code: the signature and checksum, the declared capabilities, downgrades, and the publisher pin. An update signed by a different key is refused and both keys are named. Replacing the publisher takes <code>--replace-publisher</code> with the new key, and clears the tool&#39;s approvals.</li><li><code>sanctum list</code> shows what a library holds, as a table or as JSON. It opens the library read-only.</li></ul>
+<p>To make that possible, the code that installs and lists tools moved out of the app into a library that both the app and the command use. The app behaves as before. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/cli.md" rel="noopener noreferrer">command line guide</a> has every option and the exit codes.</p>
+<h4>What a tool can know about itself</h4>
+<p>Every tool window now has a read-only <code>window.sanctum.tool</code>. It holds the checksum of the file Sanctum is serving, the approvals the window enforces, and, for a signed tool, the publisher key, the publisher&#39;s name when Sanctum knows the key, the app id and the version.</p>
+<p>A tool can use this to show which build is running, or to explain why a feature is off instead of failing on a blocked request. If network access was not approved, a sync button can say so. The object is frozen and grants nothing, and it does not include the Sanctum version, file paths or anything about other tools. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/docs/tool-info.md" rel="noopener noreferrer">tool info guide</a> shows the full shape.</p>
+<h4>One change for tool authors</h4>
+<p><code>window.sanctum</code> now exists in every tool window. A tool that checked for <code>window.sanctum</code> to find out whether it had smart card access must check <code>window.sanctum.smartcard</code> instead.</p>
+<h4>Getting it</h4>
+<p>Sanctum 0.6.0 is available from the <a href="https://sanctum.enigma.sh/download/" rel="noopener noreferrer">download page</a>, and installed copies will offer the update. The command line archives are on the same page and attached to the <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/releases/latest" rel="noopener noreferrer">release on GitHub</a>. The <a href="https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/CHANGELOG.md" rel="noopener noreferrer">changelog</a> has the full list. Questions and reports are welcome at ultra@enigma.sh.</p>
+    </div>
+    <p class="blog__back"><a href="../">Back to the blog</a></p>
+    </article>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__bar">
+      <span class="ets" aria-hidden="true">ETS</span>
+      <span>© 2026 Enigma Technologies Solutions</span>
+      <span class="foot__bar-sp">AGPL-3.0-only</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

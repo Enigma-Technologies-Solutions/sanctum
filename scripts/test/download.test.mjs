@@ -66,6 +66,10 @@ test('the script leaves the links alone when it cannot tell', () => {
 test('the download page lists every installer, links only to the latest release, and is committed', () => {
   const html = downloadPage({ siteUrl: 'https://sanctum.enigma.sh' });
   for (const p of PLATFORMS) for (const f of p.files) assert.ok(html.includes(`href="${LATEST}${f.file}"`), f.file);
+  for (const c of CLI) {
+    assert.ok(html.includes(`href="${LATEST}${c.file}"`), c.file);
+    assert.ok(html.includes(`href="${LATEST}${c.file}.sha256"`), `${c.file}.sha256`);
+  }
   assert.ok(!/[–—]/.test(html));
   assert.ok(!/<script/i.test(withoutDownloadScript(html)));
   assert.equal(readFileSync(join(web, 'download/index.html'), 'utf8'), html);

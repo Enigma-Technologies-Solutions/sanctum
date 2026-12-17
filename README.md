@@ -161,7 +161,7 @@ stay where they are. Delete agent data, in Settings, signs out and removes them.
 
 ## Status
 
-**v0.5.0** is the latest release. Delete can now keep the data a tool saved, and a signed app added again from the same publisher key gets it back; Inspect has a Data tab to export a tool's data to a file and import it again (see [docs/tool-data.md](docs/tool-data.md)). These are on macOS and Linux for now. **v0.4.0** made an update for an installed tool require the same signing key as the installed version, and added the `sanctum` command line ([docs/cli.md](docs/cli.md)). [Download it from GitHub Releases](https://github.com/Enigma-Technologies-Solutions/sanctum/releases/latest). macOS builds are signed and notarized; Windows and Linux builds are unsigned.
+**v0.6.0** is the latest release. Every release now carries the `sanctum` command line for macOS, Windows and Linux, and `sanctum add` installs a signed tool into a library without opening the app, with the same checks the app makes ([docs/cli.md](docs/cli.md)). Every tool window also has a read-only `window.sanctum.tool` with what Sanctum checked and approved for it ([docs/tool-info.md](docs/tool-info.md)). **v0.5.0** added keeping a tool's data on delete, and exporting and importing it from Inspect ([docs/tool-data.md](docs/tool-data.md)), on macOS and Linux for now. [Download it from GitHub Releases](https://github.com/Enigma-Technologies-Solutions/sanctum/releases/latest). macOS builds are signed and notarized; Windows and Linux builds are unsigned.
 
 | Feature | Status |
 |---------|--------|

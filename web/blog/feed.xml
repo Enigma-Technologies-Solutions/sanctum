@@ -4,8 +4,15 @@
   <link href="https://sanctum.enigma.sh/blog/feed.xml" rel="self"/>
   <link href="https://sanctum.enigma.sh/blog/"/>
   <id>https://sanctum.enigma.sh/blog/</id>
-  <updated>2026-12-13T12:00:00Z</updated>
+  <updated>2026-12-17T12:00:00Z</updated>
   <author><name>Enigma Technologies Solutions</name></author>
+  <entry>
+    <title>Sanctum 0.6.0: the sanctum command, and what a tool can know about itself</title>
+    <link href="https://sanctum.enigma.sh/blog/sanctum-0-6-0/"/>
+    <id>https://sanctum.enigma.sh/blog/sanctum-0-6-0/</id>
+    <updated>2026-12-17T12:00:00Z</updated>
+    <summary>The sanctum command now ships with every release, and can add a signed tool to a library without opening the app. Tools can read what Sanctum checked and approved for them.</summary>
+  </entry>
   <entry>
     <title>Sanctum 0.5.0: a tool&#39;s data is yours to keep</title>
     <link href="https://sanctum.enigma.sh/blog/sanctum-0-5-0/"/>
