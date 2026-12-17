@@ -145,8 +145,10 @@ it never grants a capability; an install starts with no approvals ([registry-for
   `git push -u origin HEAD`, never `HEAD:main`.
 - Signing, the release workflow (`git tag -s vX.Y.Z && git push origin vX.Y.Z`; a manual
   `gh workflow run release.yml` is a dry run that publishes nothing), and Cloudflare deploys are
-  the maintainer's commands. The release is created as a draft: check that `latest.json` and the
-  `.sig` files are attached, then `gh release edit vX.Y.Z --draft=false`.
+  the maintainer's commands. The release is created as a draft, once, by the workflow's first
+  job; the platform jobs upload into it, and its last job writes `latest.json` from the `.sig`
+  files and fails unless all 15 updater platforms are there. Check that the tag has one release
+  and `latest.json` lists 15 platforms, then `gh release edit vX.Y.Z --draft=false`.
 - Re-sign the registry only when `index.json` changes, not for page-only changes.
 - Site changes deploy on merge, so anything that mentions a new version waits until the release
   exists.
