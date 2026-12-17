@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { LATEST, PLATFORMS, downloadPage, downloadScript, withoutDownloadScript } from '../lib/download.mjs';
+import { CLI, LATEST, PLATFORMS, downloadPage, downloadScript, withoutDownloadScript } from '../lib/download.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const web = join(repo, 'web');
@@ -75,6 +75,12 @@ test('the download page lists every installer, links only to the latest release,
 test('every stable name is attached by the release workflow', () => {
   const wf = readFileSync(join(repo, '.github/workflows/release.yml'), 'utf8');
   for (const p of PLATFORMS) for (const f of p.files) assert.ok(wf.includes(f.file), `${f.file} missing from release.yml`);
+});
+
+test('the release workflow packs the command line for every platform', () => {
+  const wf = readFileSync(join(repo, '.github/workflows/release.yml'), 'utf8');
+  assert.deepEqual(CLI.map((c) => c.key), PLATFORMS.map((p) => p.key));
+  for (const c of CLI) assert.ok(wf.includes(`name=${c.file}`), `${c.file} missing from release.yml`);
 });
 
 test('every page on the site uses only the download script, and every Download button goes to /download/', () => {

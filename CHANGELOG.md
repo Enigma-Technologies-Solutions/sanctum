@@ -27,6 +27,9 @@ section behind.
   replaces the tool only when NEWKEY signed the file, and clears its approvals. An unknown
   signer needs `--allow-unanchored`. The library is `--library`, `SANCTUM_LIBRARY`, or the
   app's own folder. See `docs/cli.md`. (#8)
+- The `sanctum` command line is in the release downloads: one archive per platform (macOS
+  universal, Windows x64, Linux x86_64 and arm64), each with a `.sha256` file. On macOS it is
+  signed and notarized like the app. (#8)
 
 ### Changed
 

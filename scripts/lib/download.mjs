@@ -57,6 +57,18 @@ export const PLATFORMS = [
   },
 ];
 
+/**
+ * The `sanctum` command line, one archive per platform (.github/workflows/release.yml, "Package
+ * the sanctum command line"), each with `<file>.sha256` beside it. Not on the download page yet:
+ * these links only work once a release that carries them is published.
+ */
+export const CLI = [
+  { key: 'mac', file: 'sanctum-cli-macos-universal.tar.gz' },
+  { key: 'win', file: 'sanctum-cli-windows-x64.zip' },
+  { key: 'linux-x86_64', file: 'sanctum-cli-linux-x86_64.tar.gz' },
+  { key: 'linux-arm64', file: 'sanctum-cli-linux-arm64.tar.gz' },
+];
+
 /** Every page loads assets/download.js from 'self' and nothing else; take that one tag out. */
 export const withoutDownloadScript = (html) => html.replace(/<script src="(?:\.\/|(?:\.\.\/)+)assets\/download\.js" defer><\/script>\n?/g, '');
 
