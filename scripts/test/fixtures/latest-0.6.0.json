@@ -1,0 +1,67 @@
+{
+  "version": "0.6.0",
+  "notes": "See [CHANGELOG](https://github.com/Enigma-Technologies-Solutions/sanctum/blob/main/CHANGELOG.md)\nfor what's new in this release.\n\nmacOS: the .dmg is signed and notarized, so it opens normally.\nWindows: the installers aren't code-signed yet. If SmartScreen blocks one,\nclick \"More info\", then \"Run anyway\".\nLinux: packages are unsigned, which is usual for .deb, .rpm and .AppImage.\n\nCommand line: the sanctum-cli-* archives hold the `sanctum` command for each\nplatform, with a .sha256 file beside each. See docs/cli.md.",
+  "pub_date": "2026-12-17T09:34:46.406Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2I1R0R1UEtQdWdmTHNEbXlURkhibnlVNTY5cGVEdUlpeTZsWlJOa2pjcWdXZTUrR2JLTndXbG91RzY0ZkM3U2RqRmk5QnJqaFAzYXRDS0ZUUk9sSVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwOTk2CWZpbGU6U2FuY3R1bS5hcHAudGFyLmd6CjByVHZtbGhOMkcrdU8xcko1U2hoeHJwd3hsUi9PajZ1SXErUTVtZk5xT0RqMG54cjRhWkNId2lCWGUzYVRSbkh0Ym5ja1dYanVndWYreXBzMTN0UEJ3PT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_universal.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2I1R0R1UEtQdWdmTHNEbXlURkhibnlVNTY5cGVEdUlpeTZsWlJOa2pjcWdXZTUrR2JLTndXbG91RzY0ZkM3U2RqRmk5QnJqaFAzYXRDS0ZUUk9sSVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwOTk2CWZpbGU6U2FuY3R1bS5hcHAudGFyLmd6CjByVHZtbGhOMkcrdU8xcko1U2hoeHJwd3hsUi9PajZ1SXErUTVtZk5xT0RqMG54cjRhWkNId2lCWGUzYVRSbkh0Ym5ja1dYanVndWYreXBzMTN0UEJ3PT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_universal.app.tar.gz"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2I1R0R1UEtQdWdmTHNEbXlURkhibnlVNTY5cGVEdUlpeTZsWlJOa2pjcWdXZTUrR2JLTndXbG91RzY0ZkM3U2RqRmk5QnJqaFAzYXRDS0ZUUk9sSVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwOTk2CWZpbGU6U2FuY3R1bS5hcHAudGFyLmd6CjByVHZtbGhOMkcrdU8xcko1U2hoeHJwd3hsUi9PajZ1SXErUTVtZk5xT0RqMG54cjRhWkNId2lCWGUzYVRSbkh0Ym5ja1dYanVndWYreXBzMTN0UEJ3PT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_universal.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2I1R0R1UEtQdWdmTHNEbXlURkhibnlVNTY5cGVEdUlpeTZsWlJOa2pjcWdXZTUrR2JLTndXbG91RzY0ZkM3U2RqRmk5QnJqaFAzYXRDS0ZUUk9sSVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwOTk2CWZpbGU6U2FuY3R1bS5hcHAudGFyLmd6CjByVHZtbGhOMkcrdU8xcko1U2hoeHJwd3hsUi9PajZ1SXErUTVtZk5xT0RqMG54cjRhWkNId2lCWGUzYVRSbkh0Ym5ja1dYanVndWYreXBzMTN0UEJ3PT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_universal.app.tar.gz"
+    },
+    "linux-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2Q1VGl2cksxRmhJYUFSclFmeVMvNHVFZlYwSzRBem9zUTNkdkNBdjdRUVRQc09Pb3pRRElPeXd2eWprRzlyVjlkR2VLNmNaUW1QUERFUVoxOWZqZWcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE3CWZpbGU6U2FuY3R1bV8wLjYuMF9hYXJjaDY0LkFwcEltYWdlCkhEbm1tUEtoY0ZSOGR5aXJDb0YzTnh0TmtWT254UTNMb0dEWHFMWCtLb2NsUkd4eGdNQTRtcmxBNUhCdk9oU0FhWGF6QW4yZ3JRMjlQRTFZcFJrbUFBPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_aarch64.AppImage"
+    },
+    "linux-aarch64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2Q1VGl2cksxRmhJYUFSclFmeVMvNHVFZlYwSzRBem9zUTNkdkNBdjdRUVRQc09Pb3pRRElPeXd2eWprRzlyVjlkR2VLNmNaUW1QUERFUVoxOWZqZWcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE3CWZpbGU6U2FuY3R1bV8wLjYuMF9hYXJjaDY0LkFwcEltYWdlCkhEbm1tUEtoY0ZSOGR5aXJDb0YzTnh0TmtWT254UTNMb0dEWHFMWCtLb2NsUkd4eGdNQTRtcmxBNUhCdk9oU0FhWGF6QW4yZ3JRMjlQRTFZcFJrbUFBPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_aarch64.AppImage"
+    },
+    "linux-aarch64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV1hqdDBtSEYrU2pXdkdHUE80NkZNNWNiNzVTek1PZVdTdnlPdFBkN0docVhJamRQWjRiSG8wL0RHekY5SldYc01oTzhicVZzaktXcGt3SnlrSXlQRUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE3CWZpbGU6U2FuY3R1bV8wLjYuMF9hcm02NC5kZWIKdC9CTmxvdWVuZndXNmFwVFhqeGdUL0o1d25Ca3huWHJpS1VRY3psRnkvYzlhT1BVVzB0NDEvWUZsSnV4bllJNDBMaDI1REdvMk9XL1VPNGRmZ2xWQmc9PQo=",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_arm64.deb"
+    },
+    "linux-aarch64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2FqU1EvWENMV1RlRnA0TW1SZVovTDRJM3lYSi8zangxWHBRMjgyRkFQUGgvUFVyeVh0VzlyZkF5cTgxQnQrazUxdFZ0KzhYUEtyQk9zd2JXZWpFclFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE3CWZpbGU6U2FuY3R1bS0wLjYuMC0xLmFhcmNoNjQucnBtCk5lUTNPYmhsMUh1UmNrdm5JTU1SbVJQMlVXZlhjTG8wNDJRVnNtMXJQNjlLWENZZXdwVmNBNEdSOHMxZ1N5NVFSUjZsSkNaeXNiRlNqMWZiQlJxNkRnPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum-0.6.0-1.aarch64.rpm"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2NxMGJVZGtWOWxFeitlVmlvSWI0bmxmY2NtWmE3SERSWmpWT2tuMFBxRXg4dksvN2xkelFzaUpWVnE3YzM0bDVYTjJPUjIyeTNWWGI4MUljTk5qTXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE1CWZpbGU6U2FuY3R1bV8wLjYuMF9hbWQ2NC5BcHBJbWFnZQpDcDlTQ2lFUjRqdzFDenNFaHZCYlZ5Myt3M2JWTU5uK09OUEdyQ1Y1bGY1UktCanh1dkZDdjI1SExSUXhHaDZlRURiandTLzQzY1RSOXV0aEF0QnNCZz09Cg==",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2NxMGJVZGtWOWxFeitlVmlvSWI0bmxmY2NtWmE3SERSWmpWT2tuMFBxRXg4dksvN2xkelFzaUpWVnE3YzM0bDVYTjJPUjIyeTNWWGI4MUljTk5qTXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE1CWZpbGU6U2FuY3R1bV8wLjYuMF9hbWQ2NC5BcHBJbWFnZQpDcDlTQ2lFUjRqdzFDenNFaHZCYlZ5Myt3M2JWTU5uK09OUEdyQ1Y1bGY1UktCanh1dkZDdjI1SExSUXhHaDZlRURiandTLzQzY1RSOXV0aEF0QnNCZz09Cg==",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV1R2dmNEV1ZTd3ExQUNtL09CNE5Zbjc5NmNkbkFPVjlIMnVQM2EvdjJtWjJZZU85VzBPMllsK2YrVmVuVG03U1NPaGplNFhtR1NPNUJWQjFHT0tSa0FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE1CWZpbGU6U2FuY3R1bV8wLjYuMF9hbWQ2NC5kZWIKUlphSDR1d25DWk5iTEV6WUcvbEZxOW04QUtrQWVmUDd4RVRRUDBYdE5wUFZka3RjMUF4TG1FL1NGRGhjeWxWWFIwUHNXRmd4N0ZTUXZzZEVwamg1QlE9PQo=",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2RRVU1LWEZqK1lYV1BBOTMxNHBEb2FnU1I1bDA4Vk5Eb3dSRjMvNHNnbmhTYStvczF1WEgrWllDaU9zMEoveHBRak1zSGhzNGt3aytqMlhnbS9BaGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDE1CWZpbGU6U2FuY3R1bS0wLjYuMC0xLng4Nl82NC5ycG0KM2tjRVU1OE5xL3M2UnZSekJZYkVBdkpvUUpiYUhiZUNzb3p1UEtNQXlmRGVNWU5iNmJuNG1TQ21xOWcwUUlzWmR2cVJhWnJJTHRzdkRxc1R3amtEQkE9PQo=",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum-0.6.0-1.x86_64.rpm"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2NBWTlzV0Z1QkJBVGQ2SW1GSFpnbE5KRU94eFlsWXdtV3dtYzhPLzZHTFJCTmFzYnpDN3oxODNTQm5pS0VRRUlCekNYYXdFTnZXTFdwMGVRY1BTZ3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDgxCWZpbGU6U2FuY3R1bV8wLjYuMF94NjRfZW4tVVMubXNpCkZZZ0p3b3NXcldYdUZYMG94dHJieGQ2WStaMm9PdDBoWERMYzBPV2FwRnQrbWF5YkNTQVZidXE5U3BBa2pvckVDbk83ejd6aWtLT1BGdWR5akRMWkJBPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV2NBWTlzV0Z1QkJBVGQ2SW1GSFpnbE5KRU94eFlsWXdtV3dtYzhPLzZHTFJCTmFzYnpDN3oxODNTQm5pS0VRRUlCekNYYXdFTnZXTFdwMGVRY1BTZ3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDgxCWZpbGU6U2FuY3R1bV8wLjYuMF94NjRfZW4tVVMubXNpCkZZZ0p3b3NXcldYdUZYMG94dHJieGQ2WStaMm9PdDBoWERMYzBPV2FwRnQrbWF5YkNTQVZidXE5U3BBa2pvckVDbk83ejd6aWtLT1BGdWR5akRMWkJBPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMHRFOXBFNTcxV1JQckZvTzRvbVV0TGF4SkwvbDc3ZVdBdUcvR3BYczYwM2dnamh6ZSszemMvdS8wSW1MdnIydUFSWDJ0c3ZDT1h2cTdVQkJiK1N0QzRqY2tvNS9XRFFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTAwMDgxCWZpbGU6U2FuY3R1bV8wLjYuMF94NjQtc2V0dXAuZXhlCnRFM0sxZVFPMWJJTlUwbTU4UEllTXIzNEM5QkNpemwrSE1Qblp6ckQraXVyL0Q4UGVrditLdGtUNUpLaFl6MHFnYVA1VEZ5R3JaVWF0QVJVSlRmd0NRPT0K",
+      "url": "https://github.com/Enigma-Technologies-Solutions/sanctum/releases/download/v0.6.0/Sanctum_0.6.0_x64-setup.exe"
+    }
+  }
+}

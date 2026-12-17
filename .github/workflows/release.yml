@@ -14,10 +14,72 @@ on:
   workflow_dispatch:
 
 jobs:
+  # ── One draft release, before any platform builds ──────────────────────────
+  #
+  # tauri-action creates the release itself when it finds none. The platform jobs run in
+  # parallel, so two of them that finished together each created one: 0.6.0 got two v0.6.0
+  # releases, and macOS and Linux arm64 went into the hidden one. Now this job creates the
+  # draft once and every platform job uploads into it by id. A re-run of the workflow reuses
+  # the draft; two releases for the tag stop the run.
+  #
+  # On a dry run (workflow_dispatch) it does nothing and `id` is empty, which tauri-action
+  # reads as "no release": the platforms build and upload nothing.
+  release:
+    name: Create the draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+    steps:
+      - name: Create or reuse the draft
+        id: draft
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          # The release body. scripts/release-latest-json.mjs reads it back from the release
+          # for latest.json's notes, so it is written only here.
+          NOTES: |
+            See [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)
+            for what's new in this release.
+
+            macOS: the .dmg is signed and notarized, so it opens normally.
+            Windows: the installers aren't code-signed yet. If SmartScreen blocks one,
+            click "More info", then "Run anyway".
+            Linux: packages are unsigned, which is usual for .deb, .rpm and .AppImage.
+
+            Command line: the sanctum-cli-* archives hold the `sanctum` command for each
+            platform, with a .sha256 file beside each. See docs/cli.md.
+        run: |
+          set -euo pipefail
+          ids() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[]|select(.tag_name==\"$TAG\")|.id"; }
+          found=$(ids)
+          case "$(printf '%s' "$found" | grep -c . || true)" in
+            0)
+              printf '%s' "$NOTES" > "$RUNNER_TEMP/notes.md"
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+                --title "Sanctum $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+              id=$(ids) ;;
+            1)
+              id=$found
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" = true ] \
+                || { echo "::error::$TAG is already published. Nothing to do."; exit 1; }
+              echo "Reusing the draft for $TAG" ;;
+            *)
+              echo "::error::$TAG has more than one release ($(echo $found)). Delete the extra one first."
+              exit 1 ;;
+          esac
+          [ "$(printf '%s' "$id" | grep -c . || true)" = 1 ] || { echo "::error::no single release id for $TAG"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Draft release $id for $TAG"
+
   build:
     name: Release (${{ matrix.name }})
+    needs: release
     permissions:
-      contents: write   # required to create the GitHub Release and upload artifacts
+      contents: write   # required to upload artifacts to the draft release
 
     strategy:
       fail-fast: false
@@ -223,25 +285,16 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
         with:
-          # An empty tagName tells tauri-action to build only — no tag lookup,
-          # no GitHub Release, no asset upload. That is what makes a manual run
-          # a dry run; the tag-push path is unchanged.
-          tagName:       ${{ github.event_name == 'push' && github.ref_name || '' }}
-          releaseName:   "Sanctum ${{ github.ref_name }}"
-          releaseBody:   |
-            See [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)
-            for what's new in this release.
-
-            macOS: the .dmg is signed and notarized, so it opens normally.
-            Windows: the installers aren't code-signed yet. If SmartScreen blocks one,
-            click "More info", then "Run anyway".
-            Linux: packages are unsigned, which is usual for .deb, .rpm and .AppImage.
-
-            Command line: the sanctum-cli-* archives hold the `sanctum` command for each
-            platform, with a .sha256 file beside each. See docs/cli.md.
-          releaseDraft:  true    # review before publishing; flip to false to auto-publish
-          prerelease:    false
-          args:          ${{ matrix.tauri-args }}
+          # Upload into the draft the release job made, never create one (see that job).
+          # On a dry run both are empty, which tauri-action reads as "build only": no
+          # release, no upload.
+          tagName:            ${{ github.event_name == 'push' && github.ref_name || '' }}
+          releaseId:          ${{ needs.release.outputs.id }}
+          # latest.json is written once, by the updater job after every platform. Here each
+          # job would download it, add its platforms and upload it again, and two jobs that
+          # finish together would drop each other's entries.
+          includeUpdaterJson: false
+          args:               ${{ matrix.tauri-args }}
 
       # ── The sanctum command line ────────────────────────────────────────────
       #
@@ -407,3 +460,47 @@ jobs:
             src-tauri/target/**/release/bundle/appimage/*.AppImage
             src-tauri/target/**/release/bundle/rpm/*.rpm
             ${{ runner.temp }}/cli/out/*
+
+  # ── latest.json, once, after every platform ─────────────────────────────────
+  #
+  # Built from the .sig files the platform jobs uploaded (scripts/release-latest-json.mjs). It
+  # fails unless every one of the 15 updater platforms has exactly one signed file, so a
+  # release can no longer go out with a platform missing from the updater.
+  updater:
+    name: Write latest.json
+    needs: [release, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Write and attach latest.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          ID: ${{ needs.release.outputs.id }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          sigs="$RUNNER_TEMP/sigs"
+          mkdir -p "$sigs"
+          # By id, not by tag: the release is still a draft.
+          gh api "$api/$ID/assets" --paginate --jq '.[]|select(.name|endswith(".sig"))|"\(.id) \(.name)"' |
+            while read -r aid name; do
+              gh api -H "Accept: application/octet-stream" "$api/assets/$aid" > "$sigs/$name"
+            done
+          gh api "$api/$ID" --jq .body > "$RUNNER_TEMP/notes.md"
+          node scripts/release-latest-json.mjs --dir "$sigs" --tag "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --notes "$RUNNER_TEMP/notes.md" --out "$RUNNER_TEMP/latest.json"
+          old=$(gh api "$api/$ID/assets" --paginate --jq '.[]|select(.name=="latest.json").id')
+          if [ -n "$old" ]; then gh api --method DELETE "$api/assets/$old"; fi
+          gh api --method POST -H "Content-Type: application/json" \
+            "https://uploads.github.com/$api/$ID/assets?name=latest.json" \
+            --input "$RUNNER_TEMP/latest.json" --jq '"attached \(.name), \(.size) bytes"'
