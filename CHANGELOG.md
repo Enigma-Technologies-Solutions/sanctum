@@ -13,6 +13,8 @@ section behind.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
 ### Added
 
 - Every tool window, drafts included, has a read-only `window.sanctum.tool`: the checksum of
@@ -379,7 +381,8 @@ Pi 400 (Alcor Link AK9567, contact slot):
 Contactless readers brown the card out during key generation and leave it mute
 until re-presented; a contact reader does not.
 
-[Unreleased]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Enigma-Technologies-Solutions/sanctum/compare/v0.3.0...v0.3.1
