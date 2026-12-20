@@ -19,9 +19,9 @@ vi.mock("@/lib/commands", () => ({
 }));
 
 const C = vi.mocked(Commands);
-const NONE = { supported: false, enabled: true, installed: false, downloadMb: 0 };
-const READY = { supported: true, enabled: true, installed: true, downloadMb: 100 };
-const FIRST = { supported: true, enabled: true, installed: false, downloadMb: 100 };
+const NONE = { supported: false, enabled: true, installed: false, downloadMb: 0, blockedByPolicy: false };
+const READY = { supported: true, enabled: true, installed: true, downloadMb: 100, blockedByPolicy: false };
+const FIRST = { supported: true, enabled: true, installed: false, downloadMb: 100, blockedByPolicy: false };
 const START = { name: /start building/i };
 
 beforeEach(() => {

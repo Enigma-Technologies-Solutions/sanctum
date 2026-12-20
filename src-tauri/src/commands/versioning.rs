@@ -24,6 +24,7 @@ pub async fn create_version(
     tool_id: String,
     html: String,
 ) -> Result<VersionRecord, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     create_version_inner(&db.0, &data_dir.0, &tool_id, &html).await
 }
 

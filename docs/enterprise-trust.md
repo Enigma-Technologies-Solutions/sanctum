@@ -1,7 +1,8 @@
 # Enterprise trust: the organisation policy (design)
 
-Status: **design, decisions settled 2026-12-16** (see "Decisions" at the end). Nothing here
-is built. It closes the rest of issue #9 and adds the control organisations ask for next:
+Status: **design, decisions settled 2026-12-16** (see "Decisions" at the end). Step 1 of
+"Order of work" is built: `crates/sanctum-policy`, schema 2, combining, `allowed_sources` and
+`create: "off"` ([policy.md](policy.md) is the administrator guide). Steps 2 to 5 are not. It closes the rest of issue #9 and adds the control organisations ask for next:
 turning Create off.
 
 Read with [policy.md](policy.md) (what is built today), [registry-format.md](registry-format.md)
@@ -222,8 +223,11 @@ caller.
 
 Each step is one pull request with its tests and its part of [policy.md](policy.md).
 
-1. Move `policy.rs` into `crates/sanctum-policy`; schema 2; combining; `allowed_sources`;
-   `create: "off"`. The two most asked-for controls, no signature code. macOS and Linux files.
+1. **Built.** Move `policy.rs` into `crates/sanctum-policy`; schema 2; combining;
+   `allowed_sources`; `create: "off"`. The two most asked-for controls, no signature code.
+   macOS and Linux files. The vectors are in `spec/policy/vectors.json`. Fields from later
+   steps are refused with "update Sanctum" until their step lands. Adding a new version from
+   HTML (`create_version`, `update_tool_from_*`) counts as the `html` source.
 2. `allowed_signers`, `allowed_registries`, `revoked`, with the `chain` column in
    `bundle_provenance`.
 3. The macOS configuration profile, with the sample `.mobileconfig` and profile manifest.
@@ -231,9 +235,7 @@ Each step is one pull request with its tests and its part of [policy.md](policy.
 5. Windows: the ACL check and the `HKLM\SOFTWARE\Policies` reader with ADMX, after F5 is
    fixed and tested on a real Windows machine (decision 3).
 
-`sanctum add` (#8) is built before step 1 lands, so it gets one line now: it must call the
-policy, and until the crate exists it refuses to run when a policy file is present rather
-than skip it. Step 1 then replaces that with `check_add`.
+`sanctum add` (#8) calls `check_add` with the `bundle` source, from step 1.
 
 ## Documents this changes
 

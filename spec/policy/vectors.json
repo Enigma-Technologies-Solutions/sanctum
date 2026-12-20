@@ -1,0 +1,219 @@
+{
+  "about": "Expected verdicts for the organisation policy (docs/enterprise-trust.md). Every case is checked by crates/sanctum-policy, which the app and the sanctum CLI both call. A case with \"valid\": false must refuse every add, every run and Create. In \"add\", \"run\" and \"create\", true means allowed. Hashes are named; see \"hashes\".",
+  "hashes": {
+    "A": "1175b0ac0a575996e035ff33543617585d63b2e544d8e493543ce6b3a37adb36",
+    "B": "7875f67e8c63f256db29e0c76eebeb23f67fd843a0dff8b88dc2750d6bf73079"
+  },
+  "cases": [
+    {
+      "name": "no policy restricts nothing",
+      "absent": true,
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": true, "B": true },
+      "create": true
+    },
+    {
+      "name": "schema 1 with no fields restricts nothing",
+      "policy": { "schema_version": 1 },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": true, "B": true },
+      "create": true
+    },
+    {
+      "name": "schema 2 with no fields restricts nothing",
+      "policy": { "schema_version": 2 },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": true, "B": true },
+      "create": true
+    },
+    {
+      "name": "schema 1 pinned checksums keep working",
+      "policy": { "schema_version": 1, "pinned_checksums": ["sha256:A"] },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": true, "B": false },
+      "create": true
+    },
+    {
+      "name": "pins in upper case match",
+      "policy": { "schema_version": 2, "pinned_checksums": ["sha256:A_UPPER"] },
+      "valid": true,
+      "run": { "A": true, "B": false }
+    },
+    {
+      "name": "an empty pin list blocks every run but not adding",
+      "policy": { "schema_version": 2, "pinned_checksums": [] },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": false, "B": false },
+      "create": true
+    },
+    {
+      "name": "registry only",
+      "policy": { "schema_version": 2, "allowed_sources": ["registry"] },
+      "valid": true,
+      "add": { "registry": true, "bundle": false, "html": false },
+      "run": { "A": true, "B": true },
+      "create": true
+    },
+    {
+      "name": "signed sources only",
+      "policy": { "schema_version": 2, "allowed_sources": ["registry", "bundle"] },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": false },
+      "create": true
+    },
+    {
+      "name": "html only",
+      "policy": { "schema_version": 2, "allowed_sources": ["html"] },
+      "valid": true,
+      "add": { "registry": false, "bundle": false, "html": true }
+    },
+    {
+      "name": "an empty source list blocks every add but not running",
+      "policy": { "schema_version": 2, "allowed_sources": [] },
+      "valid": true,
+      "add": { "registry": false, "bundle": false, "html": false },
+      "run": { "A": true, "B": true },
+      "create": true
+    },
+    {
+      "name": "create off",
+      "policy": { "schema_version": 2, "create": "off" },
+      "valid": true,
+      "add": { "registry": true, "bundle": true, "html": true },
+      "run": { "A": true, "B": true },
+      "create": false
+    },
+    {
+      "name": "everything together",
+      "policy": {
+        "schema_version": 2,
+        "pinned_checksums": ["sha256:B"],
+        "allowed_sources": ["registry"],
+        "create": "off"
+      },
+      "valid": true,
+      "add": { "registry": true, "bundle": false, "html": false },
+      "run": { "A": false, "B": true },
+      "create": false
+    },
+    { "name": "not JSON", "text": "pinned: yes", "valid": false },
+    { "name": "not an object", "text": "[1]", "valid": false },
+    { "name": "missing schema_version", "policy": { "create": "off" }, "valid": false },
+    { "name": "schema_version as a string", "policy": { "schema_version": "2" }, "valid": false },
+    { "name": "schema 0", "policy": { "schema_version": 0 }, "valid": false },
+    {
+      "name": "newer schema says update",
+      "policy": { "schema_version": 3 },
+      "valid": false,
+      "error_contains": "update Sanctum"
+    },
+    {
+      "name": "unknown field",
+      "policy": { "schema_version": 2, "block_unsigned": true },
+      "valid": false
+    },
+    {
+      "name": "schema 1 cannot use schema 2 fields",
+      "policy": { "schema_version": 1, "create": "off" },
+      "valid": false,
+      "error_contains": "schema_version to 2"
+    },
+    {
+      "name": "a designed field not built yet is refused, not skipped",
+      "policy": { "schema_version": 2, "allowed_signers": ["ed25519:abc"] },
+      "valid": false,
+      "error_contains": "update Sanctum"
+    },
+    {
+      "name": "deny_capabilities not built yet",
+      "policy": { "schema_version": 2, "deny_capabilities": ["usb"] },
+      "valid": false,
+      "error_contains": "update Sanctum"
+    },
+    {
+      "name": "allowed_registries not built yet",
+      "policy": { "schema_version": 2, "allowed_registries": [] },
+      "valid": false
+    },
+    { "name": "revoked not built yet", "policy": { "schema_version": 2, "revoked": "block" }, "valid": false },
+    {
+      "name": "unknown source",
+      "policy": { "schema_version": 2, "allowed_sources": ["usb-stick"] },
+      "valid": false
+    },
+    {
+      "name": "source in the wrong case",
+      "policy": { "schema_version": 2, "allowed_sources": ["Registry"] },
+      "valid": false
+    },
+    { "name": "create on is not a value", "policy": { "schema_version": 2, "create": "on" }, "valid": false },
+    { "name": "create as a boolean", "policy": { "schema_version": 2, "create": false }, "valid": false },
+    {
+      "name": "allowed_sources as a string",
+      "policy": { "schema_version": 2, "allowed_sources": "registry" },
+      "valid": false
+    },
+    {
+      "name": "pin without prefix",
+      "policy": { "schema_version": 2, "pinned_checksums": ["A"] },
+      "valid": false
+    },
+    {
+      "name": "short pin",
+      "policy": { "schema_version": 2, "pinned_checksums": ["sha256:zz"] },
+      "valid": false
+    }
+  ],
+  "combine": [
+    {
+      "name": "absent and a policy is that policy",
+      "a": null,
+      "b": { "schema_version": 2, "allowed_sources": ["registry"] },
+      "add": { "registry": true, "bundle": false, "html": false }
+    },
+    {
+      "name": "source lists intersect",
+      "a": { "schema_version": 2, "allowed_sources": ["registry", "bundle"] },
+      "b": { "schema_version": 2, "allowed_sources": ["bundle", "html"] },
+      "add": { "registry": false, "bundle": true, "html": false }
+    },
+    {
+      "name": "disjoint source lists allow nothing",
+      "a": { "schema_version": 2, "allowed_sources": ["registry"] },
+      "b": { "schema_version": 2, "allowed_sources": ["html"] },
+      "add": { "registry": false, "bundle": false, "html": false }
+    },
+    {
+      "name": "pins intersect",
+      "a": { "schema_version": 1, "pinned_checksums": ["sha256:A", "sha256:B"] },
+      "b": { "schema_version": 2, "pinned_checksums": ["sha256:B"] },
+      "run": { "A": false, "B": true }
+    },
+    {
+      "name": "one side pins, the other does not",
+      "a": { "schema_version": 2, "pinned_checksums": ["sha256:A"] },
+      "b": { "schema_version": 2, "create": "off" },
+      "run": { "A": true, "B": false },
+      "create": false
+    },
+    {
+      "name": "create off on either side wins",
+      "a": { "schema_version": 2 },
+      "b": { "schema_version": 2, "create": "off" },
+      "create": false
+    },
+    {
+      "name": "an invalid side blocks everything",
+      "a": { "schema_version": 2 },
+      "b": "invalid",
+      "add": { "registry": false, "bundle": false, "html": false },
+      "run": { "A": false, "B": false },
+      "create": false
+    }
+  ]
+}
