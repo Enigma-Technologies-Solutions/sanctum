@@ -31,8 +31,8 @@ vi.mock("@/lib/commands", () => ({
 const C = vi.mocked(Commands);
 const pro = { signedIn: true, email: "me@example.com", plan: "Pro" };
 const out = { signedIn: false, email: null, plan: null };
-const READY = { supported: true, enabled: true, installed: true, downloadMb: 100 };
-const FIRST = { supported: true, enabled: true, installed: false, downloadMb: 100 };
+const READY = { supported: true, enabled: true, installed: true, downloadMb: 100, blockedByPolicy: false };
+const FIRST = { supported: true, enabled: true, installed: false, downloadMb: 100, blockedByPolicy: false };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe("Settings, Agent", () => {
   it("says so on a computer Sanctum has no Codex build for, and never starts anything", async () => {
-    C.agentSetup.mockResolvedValue({ supported: false, enabled: true, installed: false, downloadMb: 0 });
+    C.agentSetup.mockResolvedValue({ supported: false, enabled: true, installed: false, downloadMb: 0, blockedByPolicy: false });
     render(<SettingsView version="0.2.0" />);
     expect(await screen.findByText(/not available on this kind of computer/)).toBeInTheDocument();
     expect(C.agentAccount).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe("Settings, Agent", () => {
 
   it("deletes agent data only after a second click, then shows it off", async () => {
     C.agentAccount.mockResolvedValue(pro);
-    C.agentDeleteData.mockResolvedValue({ supported: true, enabled: false, installed: false, downloadMb: 100 });
+    C.agentDeleteData.mockResolvedValue({ supported: true, enabled: false, installed: false, downloadMb: 100, blockedByPolicy: false });
     render(<SettingsView version="0.2.0" />);
     await userEvent.click(await screen.findByRole("button", { name: "Delete agent data" }));
     expect(C.agentDeleteData).not.toHaveBeenCalled();
@@ -168,5 +168,58 @@ describe("Settings, Agent", () => {
     await screen.findByText(/Signed in to ChatGPT/);
     const r = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(r.violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+describe("Settings, organisation policy", () => {
+  const BLOCKED = { supported: true, enabled: false, installed: true, downloadMb: 0, blockedByPolicy: true };
+
+  it("replaces the Create switch with the organisation's sentence and starts nothing", async () => {
+    C.agentSetup.mockResolvedValue(BLOCKED);
+    render(<SettingsView version="0.2.0" />);
+    expect(await screen.findByText(/Create is turned off by your organisation/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign in with chatgpt/i })).toBeNull();
+    expect(C.agentAccount).not.toHaveBeenCalled();
+    expect(C.agentSetEnabled).not.toHaveBeenCalled();
+    // Removing what is already downloaded stays possible.
+    expect(screen.getByRole("button", { name: "Delete agent data" })).toBeInTheDocument();
+  });
+
+  it("lists each rule in plain words and where the policy came from, without hashes", async () => {
+    C.getPolicyStatus.mockResolvedValue({
+      managed: true,
+      error: null,
+      pinnedCount: 1,
+      allowedSources: ["registry"],
+      createOff: true,
+      rules: [
+        "Only approved tools can open (1 approved version).",
+        "Tools can only be added from a registry.",
+        "Building apps (Create) is turned off.",
+      ],
+      from: ["/Library/Application Support/Sanctum/policy.json"],
+    });
+    C.agentSetup.mockResolvedValue(BLOCKED);
+    render(<SettingsView version="0.2.0" />);
+    expect(await screen.findByText("Tools can only be added from a registry.")).toBeInTheDocument();
+    expect(screen.getByText("Only approved tools can open (1 approved version).")).toBeInTheDocument();
+    expect(screen.getByText("From /Library/Application Support/Sanctum/policy.json")).toBeInTheDocument();
+    expect(screen.queryByText(/sha256/)).toBeNull();
+  });
+
+  it("shows why a broken policy blocks everything, and no rules", async () => {
+    C.getPolicyStatus.mockResolvedValue({
+      managed: true,
+      error: "The policy file /etc/sanctum/policy.json is not valid JSON.",
+      pinnedCount: null,
+      allowedSources: null,
+      createOff: true,
+      rules: [],
+      from: [],
+    });
+    render(<SettingsView version="0.2.0" />);
+    expect(await screen.findByText(/could not be applied, so tools are blocked/)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 });

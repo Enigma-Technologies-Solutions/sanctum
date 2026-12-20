@@ -26,6 +26,7 @@ pub async fn ingest_bundle_from_path(
     path: String,
     replace_publisher: Option<bool>,
 ) -> Result<BundleInstall, InstallError> {
+    crate::policy::allow_add(crate::policy::Source::Bundle)?;
     let meta = std::fs::metadata(&path).map_err(|e| format!("Cannot read file '{path}': {e}"))?;
     if meta.len() as usize > sanctum_bundle::MAX_BUNDLE_BYTES {
         return Err("Bundle is too large".into());

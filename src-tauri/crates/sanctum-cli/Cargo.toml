@@ -19,6 +19,8 @@ sanctum-bundle = { path = "../sanctum-bundle" }
 sanctum-scan = { path = "../sanctum-scan" }
 # The app's own install code: add makes every check the app makes.
 sanctum-library = { path = "../sanctum-library" }
+# The organisation policy, read with the same code as the app.
+sanctum-policy = { path = "../sanctum-policy" }
 tokio = { version = "1", features = ["rt"] }
 serde_json = "1"
 

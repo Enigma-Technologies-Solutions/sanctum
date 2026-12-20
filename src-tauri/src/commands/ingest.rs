@@ -21,6 +21,7 @@ pub async fn ingest_from_path(
     data_dir: tauri::State<'_, AppDataDir>,
     path: String,
 ) -> Result<IngestResult, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     let html = std::fs::read_to_string(&path)
         .map_err(|e| format!("Cannot read file '{}': {}", path, e))?;
     let filename = std::path::Path::new(&path)
@@ -37,6 +38,7 @@ pub async fn ingest_html(
     html: String,
     source_filename: Option<String>,
 ) -> Result<IngestResult, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     ingest_html_inner(&db.0, &data_dir.0, &html, source_filename.as_deref()).await
 }
 
@@ -47,6 +49,7 @@ pub async fn ingest_from_clipboard(
     db: tauri::State<'_, DbState>,
     data_dir: tauri::State<'_, AppDataDir>,
 ) -> Result<IngestResult, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     let html = read_clipboard()?;
     ingest_html_inner(&db.0, &data_dir.0, &html, Some("clipboard")).await
 }
@@ -65,6 +68,7 @@ pub async fn update_tool_from_clipboard(
     data_dir: tauri::State<'_, AppDataDir>,
     tool_id: String,
 ) -> Result<crate::models::VersionRecord, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     let html = read_clipboard()?;
     verify_tool_exists(&db.0, &tool_id).await?;
     crate::commands::versioning::create_version_inner(&db.0, &data_dir.0, &tool_id, &html).await
@@ -78,6 +82,7 @@ pub async fn update_tool_from_path(
     tool_id: String,
     path: String,
 ) -> Result<crate::models::VersionRecord, String> {
+    crate::policy::allow_add(crate::policy::Source::Html)?;
     let html = std::fs::read_to_string(&path)
         .map_err(|e| format!("Cannot read file '{}': {}", path, e))?;
     verify_tool_exists(&db.0, &tool_id).await?;

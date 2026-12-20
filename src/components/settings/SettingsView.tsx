@@ -291,6 +291,19 @@ function AgentSection() {
     );
   }
 
+  if (agent.setup?.blockedByPolicy) {
+    return (
+      <Section id="s-agent" title="Build apps with Codex">
+        <Row first>
+          <span role="status" style={{ color: "var(--app-ink-2)" }}>
+            Create is turned off by your organisation. Ask your IT administrator if you need it.
+          </span>
+        </Row>
+        {agent.setup.installed && <DeleteAgentData agent={agent} />}
+      </Section>
+    );
+  }
+
   if (agent.setup && !agent.setup.enabled) {
     return (
       <Section id="s-agent" title="Build apps with Codex">
@@ -424,16 +437,31 @@ function PolicySection() {
     isError = true;
   } else if (!policy.managed) {
     text = "This installation is not managed by an organisation.";
-  } else if (policy.pinnedCount !== null) {
-    text = `Your organisation limits which tools can run. ${policy.pinnedCount} approved ${policy.pinnedCount === 1 ? "version" : "versions"}. Other tools can be added but will not open.`;
+  } else if (policy.rules.length === 0) {
+    text = "Your organisation manages this installation. Its policy restricts nothing yet.";
   } else {
-    text = "Your organisation manages this installation.";
+    text = "Your organisation manages this installation:";
   }
 
+  const rules = !isError && policy?.managed ? policy.rules : [];
   return (
     <Section id="s-policy" title="Organisation policy">
       <Row first>
-        <span role="status" style={{ color: isError ? "var(--danger-ink)" : "var(--app-ink)", overflowWrap: "anywhere" }}>{text}</span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <span role="status" style={{ color: isError ? "var(--danger-ink)" : "var(--app-ink)", overflowWrap: "anywhere" }}>{text}</span>
+          {rules.length > 0 && (
+            <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+              {rules.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+          {policy?.managed && !isError && policy.from.length > 0 && (
+            <div style={{ marginTop: "6px", fontSize: "12px", color: "var(--app-ink-2)", overflowWrap: "anywhere" }}>
+              From {policy.from.join(" and ")}
+            </div>
+          )}
+        </div>
       </Row>
     </Section>
   );

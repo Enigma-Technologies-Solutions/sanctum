@@ -13,6 +13,20 @@ section behind.
 
 ## [Unreleased]
 
+### Added
+
+- Organisation policy, schema 2 (issue #9, step 1 of docs/enterprise-trust.md).
+  `allowed_sources` limits how tools may be added (`registry`, `bundle`, `html`), and
+  `create: "off"` turns Create off whatever the user chose. Settings lists each rule in plain
+  words and the file it came from. Schema 1 files keep working. See docs/policy.md.
+- `sanctum add` refuses what the organisation policy refuses, with code `policy`.
+
+### Changed
+
+- The policy code moved into a crate, `sanctum-policy`, that the app and the command line
+  share, with test vectors in `spec/policy/vectors.json`. A broken policy file now also stops
+  tools being added and turns Create off, not only opening tools.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added

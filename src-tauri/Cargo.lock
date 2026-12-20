@@ -3771,6 +3771,7 @@ dependencies = [
  "rustls",
  "sanctum-bundle",
  "sanctum-library",
+ "sanctum-policy",
  "sanctum-scan",
  "serde",
  "serde_json",
@@ -3818,6 +3819,14 @@ dependencies = [
  "sha2",
  "sqlx",
  "uuid",
+]
+
+[[package]]
+name = "sanctum-policy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

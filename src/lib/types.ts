@@ -342,6 +342,8 @@ export interface AgentSetup {
   installed: boolean;
   /** Size of the first-use download in megabytes. */
   downloadMb: number;
+  /** The organisation's policy turns building apps off. Show that instead of the switch. */
+  blockedByPolicy: boolean;
 }
 
 /** Progress of the first-use download of Codex (the `agent-download` event). */
@@ -468,6 +470,14 @@ export interface PolicyStatus {
   managed: boolean;
   /** Number of pinned checksums when pinning is in use. */
   pinnedCount: number | null;
+  /** The ways a tool may be added, when the policy limits them. */
+  allowedSources: ("registry" | "bundle" | "html")[] | null;
+  /** The policy turns building apps (Create) off. */
+  createOff: boolean;
+  /** Each rule in plain words. Never lists allowed hashes or keys. */
+  rules: string[];
+  /** The files or profiles the policy came from. */
+  from: string[];
   /** Set when the policy cannot be applied. Tools are blocked until it is fixed. */
   error: string | null;
 }

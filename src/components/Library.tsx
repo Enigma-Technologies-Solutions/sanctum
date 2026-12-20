@@ -257,8 +257,8 @@ export function Library({ refreshKey = 0, onOpenCatalogue }: { refreshKey?: numb
               >
                 {policy.error
                   ? `Your organisation's policy could not be applied, so tools are blocked. ${policy.error}`
-                  : policy.pinnedCount !== null
-                    ? `Your organisation limits which tools can run. ${policy.pinnedCount} approved ${policy.pinnedCount === 1 ? "version" : "versions"}. Other tools can be added but will not open.`
+                  : policy.rules.length > 0
+                    ? `Your organisation's policy: ${policy.rules.join(" ")}`
                     : "Your organisation manages this installation."}
               </div>
             )}

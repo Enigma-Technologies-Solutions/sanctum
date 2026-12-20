@@ -74,6 +74,9 @@ pub struct AgentState {
     /// The window shows Stop as soon as Send is pressed, a moment before the send command runs.
     /// Locked around reading or setting `turn_running`, so a stop and a send cannot cross.
     early_stop: StdMutex<Option<String>>,
+    /// Reads the organisation policy. `sanctum_policy::load` outside tests; read on every
+    /// check, so a policy that turns Create off applies at once.
+    policy: fn() -> crate::policy::PolicyState,
 }
 
 /// An open build session: one Codex thread and its scratch folder.
@@ -169,13 +172,22 @@ impl AgentState {
             turn_running: AtomicBool::new(false),
             turn_slot: StdMutex::new(None),
             early_stop: StdMutex::new(None),
+            policy: crate::policy::load,
         }
     }
 
     /// Building apps is off until the person turns it on in Settings. Nothing starts, downloads
     /// or signs in while it is off.
+    ///
+    /// An organisation policy with `create: "off"` (or a policy that cannot be applied) makes
+    /// this false whatever the person chose, so every command that requires it refuses.
     fn enabled(&self) -> bool {
-        self.enabled.load(Ordering::SeqCst)
+        self.enabled.load(Ordering::SeqCst) && self.policy_refusal().is_none()
+    }
+
+    /// Why the organisation's policy does not allow Create, if it does not.
+    fn policy_refusal(&self) -> Option<String> {
+        crate::policy::create_allowed(&(self.policy)()).err()
     }
 
     fn set_enabled(&self, on: bool) -> std::io::Result<()> {
@@ -196,6 +208,9 @@ impl AgentState {
     }
 
     fn require_enabled(&self) -> Result<(), AgentCommandError> {
+        if let Some(m) = self.policy_refusal() {
+            return Err(AgentCommandError::new("policy", m));
+        }
         if self.enabled() {
             Ok(())
         } else {
@@ -360,6 +375,9 @@ pub struct AgentSetup {
     pub installed: bool,
     /// Size of the first-use download, in megabytes, for the sentence that asks.
     pub download_mb: u64,
+    /// The organisation's policy turns building apps off. Settings shows that sentence instead
+    /// of the switch.
+    pub blocked_by_policy: bool,
 }
 
 /// What the interface shows about the account.
@@ -477,6 +495,7 @@ fn setup_of(state: &AgentState) -> AgentSetup {
         download_mb: state.release.as_ref().map_or(0, |r| {
             install::pending_download_bytes(&state.bin_dir, r).div_ceil(1_000_000)
         }),
+        blocked_by_policy: state.policy_refusal().is_some(),
     }
 }
 
@@ -712,6 +731,11 @@ async fn chat_send_keyed(
     limits: Limits,
 ) -> Result<TurnOutcome, AgentCommandError> {
     let text = chat::validate_prompt(text).map_err(|m| AgentCommandError::new("bad_prompt", m))?;
+    // A session already open ends at its next message once a policy turns Create off.
+    if let Some(m) = state.policy_refusal() {
+        chat_close_with(state).await;
+        return Err(AgentCommandError::new("policy", m));
+    }
     let session = state.chat.lock().await.clone().ok_or_else(|| {
         AgentCommandError::new("no_session", "There is no open session. Start a new one.")
     })?;
@@ -830,6 +854,7 @@ async fn preview_version_with(
     state: &AgentState,
     sha: Option<&str>,
 ) -> Result<(String, PathBuf, String), AgentCommandError> {
+    state.require_enabled()?;
     let session = state.chat.lock().await.clone().ok_or_else(|| {
         AgentCommandError::new("no_session", "There is no open session. Start a new one.")
     })?;
@@ -882,6 +907,7 @@ async fn preview_version_with(
 /// The drafts this conversation has produced, newest first, with the one in the work folder
 /// marked.
 async fn history_with(state: &AgentState) -> Result<Vec<history::Entry>, AgentCommandError> {
+    state.require_enabled()?;
     let session = state.chat.lock().await.clone().ok_or_else(|| {
         AgentCommandError::new("no_session", "There is no open session. Start a new one.")
     })?;
@@ -894,6 +920,7 @@ async fn history_with(state: &AgentState) -> Result<Vec<history::Entry>, AgentCo
 /// Puts an earlier draft of this conversation back as `app.html`. Refused while Codex is
 /// working, since it could write over it. Codex is told on the next message.
 async fn restore_with(state: &AgentState, sha: &str) -> Result<chat::Draft, AgentCommandError> {
+    state.require_enabled()?;
     if state.turn_running.load(Ordering::SeqCst) {
         return Err(AgentCommandError::new(
             "busy",
@@ -925,6 +952,7 @@ pub const LIBRARY_EVENT: &str = "library-changed";
 
 /// The open session and its draft, read as checked text.
 async fn open_draft(state: &AgentState) -> Result<(Arc<ChatSession>, String), AgentCommandError> {
+    state.require_enabled()?;
     let session = state.chat.lock().await.clone().ok_or_else(|| {
         AgentCommandError::new("no_session", "There is no open session. Start a new one.")
     })?;
@@ -1001,6 +1029,12 @@ pub async fn agent_set_enabled(
     require_host(&window)?;
     if on && !state.supported() {
         return Err(AgentCommandError::unsupported());
+    }
+    // A policy can turn Create off but never on, and the person cannot turn it on past one.
+    if on {
+        if let Some(m) = state.policy_refusal() {
+            return Err(AgentCommandError::new("policy", m));
+        }
     }
     state
         .set_enabled(on)
@@ -1320,6 +1354,8 @@ pub async fn agent_add_draft(
     data_dir: State<'_, crate::AppDataDir>,
 ) -> Result<draft::Added, AgentCommandError> {
     require_host(&window)?;
+    crate::policy::allow_add(crate::policy::Source::Html)
+        .map_err(|m| AgentCommandError::new("policy", m))?;
     let added = add_draft_with(&state, &db.0, &data_dir.0).await?;
     if added.outcome != draft::AddOutcome::Unchanged {
         let _ = app.emit_to("main", LIBRARY_EVENT, ());
@@ -1587,6 +1623,54 @@ read line
         st.set_enabled(false).unwrap();
     }
 
+    fn create_off() -> crate::policy::PolicyState {
+        crate::policy::PolicyState::active(
+            sanctum_policy::parse(r#"{"schema_version":2,"create":"off"}"#).unwrap(),
+            "/test/policy.json",
+        )
+    }
+
+    fn broken_policy() -> crate::policy::PolicyState {
+        crate::policy::PolicyState::Invalid("The policy file /test/policy.json is broken.".into())
+    }
+
+    #[tokio::test]
+    async fn an_organisation_policy_turns_create_off_whatever_the_person_chose() {
+        for policy in [create_off as fn() -> _, broken_policy] {
+            let (mut st, d) = with_program(&fake_script(true));
+            st.set_enabled(true).unwrap();
+            assert!(st.enabled());
+            st.policy = policy;
+            assert!(!st.enabled());
+            assert_eq!(st.require_enabled().unwrap_err().code, "policy");
+            assert_eq!(st.ensure().await.err().unwrap().code, "policy");
+            assert_eq!(
+                st.ensure_installed(&|_, _| {}).await.unwrap_err().code,
+                "policy"
+            );
+            let setup = setup_of(&st);
+            assert!(!setup.enabled && setup.blocked_by_policy);
+            // Every session command refuses, and the person's own choice is kept: lifting the
+            // policy restores it.
+            assert_eq!(history_with(&st).await.unwrap_err().code, "policy");
+            assert_eq!(restore_with(&st, "x").await.unwrap_err().code, "policy");
+            assert_eq!(
+                preview_version_with(&st, None).await.unwrap_err().code,
+                "policy"
+            );
+            assert_eq!(open_draft(&st).await.err().unwrap().code, "policy");
+            let mut none = |_: Update| {};
+            let e = chat_send_keyed(&st, "hi", None, &mut none, Limits::default())
+                .await
+                .unwrap_err();
+            assert_eq!(e.code, "policy");
+            assert!(e.message.contains("organisation"), "{}", e.message);
+            st.policy = || crate::policy::PolicyState::Absent;
+            assert!(st.enabled() && !setup_of(&st).blocked_by_policy);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+    }
+
     #[tokio::test]
     async fn the_first_sign_in_downloads_codex_then_signs_in() {
         let (state, d, mock) = with_download(&fake_script(false));
@@ -1596,7 +1680,8 @@ read line
                 supported: true,
                 enabled: true,
                 installed: false,
-                download_mb: 1
+                download_mb: 1,
+                blocked_by_policy: false,
             }
         );
         let opened = Arc::new(StdMutex::new(Vec::<String>::new()));
@@ -1685,7 +1770,8 @@ read line
                 supported: false,
                 enabled: true,
                 installed: false,
-                download_mb: 0
+                download_mb: 0,
+                blocked_by_policy: false,
             }
         );
         let e = sign_in_with(&state, |_| Ok(()), Duration::from_secs(1), &no_progress)

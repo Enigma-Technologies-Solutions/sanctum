@@ -167,6 +167,13 @@ checked before the library is opened.
 
 There is no `--now` either: certificates are checked against the real clock.
 
+### Under an organisation policy
+
+`add` reads the machine's organisation policy with the same code as the app
+([policy.md](policy.md)). When the policy does not allow adding from a `.sanctum` file
+(`allowed_sources` without `"bundle"`), or the policy file is broken, `add` refuses with code
+`policy` and creates nothing. No flag skips it, and the file's location cannot be changed.
+
 ### When an update is signed by another key
 
 If the library already has the app and the file is signed by a different key, `add` refuses

@@ -57,6 +57,20 @@ impl From<ClientError> for CommandError {
     }
 }
 
+impl CommandError {
+    /// The organisation's policy refused this. Code `policy`, so the interface can tell it
+    /// apart from a registry error.
+    fn policy(message: String) -> Self {
+        CommandError {
+            code: "policy".into(),
+            message,
+            signer: None,
+            registry_id: None,
+            registry_name: None,
+        }
+    }
+}
+
 fn client(state: &RegistryState) -> Result<&RegistryClient, CommandError> {
     state.client.as_ref().map_err(|m| CommandError {
         code: "unavailable".into(),
@@ -144,6 +158,7 @@ pub async fn install_from_registry(
     app_id: String,
     version: Option<String>,
 ) -> Result<InstallOutcome, CommandError> {
+    crate::policy::allow_add(crate::policy::Source::Registry).map_err(CommandError::policy)?;
     Ok(client(&state)?
         .install(&data_dir.0, &registry_id, &app_id, version.as_deref())
         .await?)
@@ -157,6 +172,7 @@ pub async fn install_all_from_registry(
     registry_id: String,
     app_ids: Option<Vec<String>>,
 ) -> Result<Vec<BatchItem>, CommandError> {
+    crate::policy::allow_add(crate::policy::Source::Registry).map_err(CommandError::policy)?;
     Ok(client(&state)?
         .install_many(&data_dir.0, &registry_id, app_ids.as_deref())
         .await?)

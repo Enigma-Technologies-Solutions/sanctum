@@ -1158,6 +1158,7 @@ dependencies = [
  "rand_core",
  "sanctum-bundle",
  "sanctum-library",
+ "sanctum-policy",
  "sanctum-scan",
  "serde_json",
  "sqlx",
@@ -1178,6 +1179,14 @@ dependencies = [
  "sha2",
  "sqlx",
  "uuid",
+]
+
+[[package]]
+name = "sanctum-policy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

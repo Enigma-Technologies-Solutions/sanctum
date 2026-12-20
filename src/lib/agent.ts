@@ -125,7 +125,7 @@ export function useAgent({ readAccount }: { readAccount: boolean }) {
             .catch((e: unknown) => live.current && setError(asAgentError(e).message));
         }
       })
-      .catch(() => live.current && setSetup({ supported: false, enabled: false, installed: false, downloadMb: 0 }));
+      .catch(() => live.current && setSetup({ supported: false, enabled: false, installed: false, downloadMb: 0, blockedByPolicy: false }));
     return () => {
       live.current = false;
     };

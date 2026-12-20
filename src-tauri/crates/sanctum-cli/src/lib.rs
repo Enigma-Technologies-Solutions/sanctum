@@ -23,6 +23,7 @@ use sanctum_bundle::{
 };
 use sanctum_library::bundle::{install_bundle_inner, InstallError};
 use sanctum_library::models::ToolWithVersion;
+use sanctum_policy::{check_add, AddFacts, PolicyState, Source};
 use sanctum_scan::{extract_name, scan_html, undeclared, DetectedCapability};
 use serde_json::{json, Value};
 
@@ -584,6 +585,12 @@ fn refused(json_out: bool, out: Value, text: String) -> Outcome {
 }
 
 fn add(a: &Args, now: i64) -> Result<Outcome, String> {
+    add_under(a, now, &sanctum_policy::load())
+}
+
+/// `add` under a given organisation policy. The policy is read from its fixed system path
+/// (`sanctum_policy::load`); nothing on the command line can change or skip it.
+fn add_under(a: &Args, now: i64, policy: &PolicyState) -> Result<Outcome, String> {
     a.only(&["json", "library", "allow-unanchored", "replace-publisher"])?;
     let [path] = a.pos.as_slice() else {
         return Ok(Outcome::usage("add takes one .sanctum file"));
@@ -594,6 +601,17 @@ fn add(a: &Args, now: i64) -> Result<Outcome, String> {
         ));
     }
     let json_out = a.flag("json");
+    // The same check the app makes when a .sanctum file is opened, before anything is read or
+    // a library is created.
+    if let Err(e) = check_add(
+        policy,
+        AddFacts {
+            source: Source::Bundle,
+        },
+    ) {
+        let out = json!({ "file": path, "ok": false, "code": "policy", "error": e });
+        return Ok(refused(json_out, out, format!("NOT INSTALLED: {e}\n")));
+    }
     let replace = a.one("replace-publisher")?;
     if let Some(k) = replace {
         parse_key_id(k).map_err(|e| format!("--replace-publisher {k}: {e}"))?;
@@ -828,4 +846,59 @@ fn list(a: &Args) -> Result<Outcome, String> {
         stdout,
         ..Default::default()
     })
+}
+
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Args {
+        Args::parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap()
+    }
+
+    fn policy(text: &str) -> PolicyState {
+        PolicyState::active(
+            sanctum_policy::parse(text).unwrap(),
+            "/etc/sanctum/policy.json",
+        )
+    }
+
+    fn tmp_lib(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("sanctum-cli-policy-{tag}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn add_refuses_what_the_policy_refuses_and_creates_nothing() {
+        let lib = tmp_lib("refuse");
+        let _ = std::fs::remove_dir_all(&lib);
+        let l = lib.display().to_string();
+        for p in [
+            policy(r#"{"schema_version":2,"allowed_sources":["registry"]}"#),
+            policy(r#"{"schema_version":2,"allowed_sources":[]}"#),
+            PolicyState::Invalid("The policy file /etc/sanctum/policy.json is broken.".into()),
+        ] {
+            let a = args(&["missing.sanctum", "--library", &l, "--json"]);
+            let o = add_under(&a, 0, &p).unwrap();
+            assert_eq!(o.code, EXIT_CHECK_FAILED);
+            let v: Value = serde_json::from_str(o.stdout.trim()).unwrap();
+            assert_eq!(v["code"], "policy");
+            assert!(v["error"].as_str().unwrap().contains("organisation"), "{v}");
+            assert!(!lib.exists(), "a refused add must not create the library");
+        }
+    }
+
+    #[test]
+    fn add_goes_on_when_the_policy_allows_bundles() {
+        let lib = tmp_lib("allow");
+        let l = lib.display().to_string();
+        for p in [
+            PolicyState::Absent,
+            policy(r#"{"schema_version":2,"allowed_sources":["bundle"],"create":"off"}"#),
+        ] {
+            // Past the policy, the missing file is what stops it.
+            let a = args(&["missing.sanctum", "--library", &l]);
+            let e = add_under(&a, 0, &p).unwrap_err();
+            assert!(e.contains("missing.sanctum"), "{e}");
+        }
+    }
 }

@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   C.getProvenance.mockResolvedValue(null as never);
   vi.mocked(listen).mockResolvedValue(() => {});
-  C.agentSetup.mockResolvedValue({ supported: true, enabled: true, installed: true, downloadMb: 0 });
+  C.agentSetup.mockResolvedValue({ supported: true, enabled: true, installed: true, downloadMb: 0, blockedByPolicy: false });
   C.agentOpenCreateWindow.mockResolvedValue(undefined);
   C.toolDataSupported.mockResolvedValue(true);
 });
@@ -57,14 +57,14 @@ describe("changing a tool with Codex", () => {
 
   it("is not offered while building apps is turned off, or on a computer without it", async () => {
     const user = userEvent.setup();
-    C.agentSetup.mockResolvedValue({ supported: true, enabled: false, installed: true, downloadMb: 0 });
+    C.agentSetup.mockResolvedValue({ supported: true, enabled: false, installed: true, downloadMb: 0, blockedByPolicy: false });
     const { unmount } = show("agent");
     await user.click(screen.getByRole("button", { name: /Update/ }));
     expect(await screen.findByRole("button", { name: /Paste Clipboard/ })).toBeInTheDocument();
     expect(C.agentSetup).toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: /Modify with Codex/ })).toBeNull();
     unmount();
-    C.agentSetup.mockResolvedValue({ supported: false, enabled: false, installed: false, downloadMb: 0 });
+    C.agentSetup.mockResolvedValue({ supported: false, enabled: false, installed: false, downloadMb: 0, blockedByPolicy: false });
     show("agent");
     await user.click(screen.getByRole("button", { name: /Update/ }));
     expect(screen.queryByRole("button", { name: /Modify with Codex/ })).toBeNull();
